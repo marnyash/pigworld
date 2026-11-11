@@ -14,13 +14,21 @@
       },
       "oauth_client": [
         {
-          "client_id": "279793601563-5kqo573nflvigogaibeljgk5em21a1mpu.apps.googleusercontent.com",
+          "client_id": "279793601563-568l54mp3ptcn52pi6rl8vd4mvv3bctk.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.pigworld",
+            "certificate_hash": "3d4d440a4b1c514779ab8dc322e6fea5b5fd866d"
+          }
+        },
+        {
+          "client_id": "279793601563-eh6fs875qbn6c2gvkfk29frcuqe754ri.apps.googleusercontent.com",
           "client_type": 3
         }
       ],
       "api_key": [
         {
-          "current_key": "AIzaSyCyi8DN89WFYMot4aCm-tCXsA_u3US4FQ"
+          "current_key": "AIzaSyCyi8DNN89WFYMot4aCm-tCXsA_u3US4FQ"
         }
       ],
       "services": {
