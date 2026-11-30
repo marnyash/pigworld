@@ -7,9 +7,9 @@ abstract interface class AuthRemoteDataSource {
   Future<LoginChallengeResponse> login(LoginRequest request);
   Future<LoginChallengeResponse> resendLoginOtp(String challengeId);
   Future<LoginResponse> verifyLoginOtp(String challengeId, String code);
-  Future<LoginResponse> loginWithGoogle(String idToken);
-  Future<LoginResponse> loginWithApple(String idToken);
-  Future<LoginResponse> register(RegisterRequest request);
+  Future<LoginChallengeResponse> loginWithGoogle(String idToken);
+  Future<LoginChallengeResponse> loginWithApple(String idToken);
+  Future<LoginChallengeResponse> register(RegisterRequest request);
   Future<LoginResponse> refresh(String refreshToken);
   Future<void> logout(String accessToken);
   Future<void> forgotPassword(String email);

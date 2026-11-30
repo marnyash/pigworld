@@ -137,10 +137,17 @@ abstract final class AppRouter {
           final challengeId = state.uri.queryParameters['challengeId'] ?? '';
           final destination = state.uri.queryParameters['destination'] ?? '';
           final rememberMe = state.uri.queryParameters['rememberMe'] == 'true';
+          final requestedNextRoute =
+              state.uri.queryParameters['nextRoute'] ?? AppRoutes.home;
           return OtpVerificationPage(
             challengeId: challengeId,
             destination: destination,
             rememberMe: rememberMe,
+            nextRoute: requestedNextRoute == AppRoutes.subscription
+                ? AppRoutes.subscription
+                : AppRoutes.home,
+            registration: state.uri.queryParameters['registration'] == 'true',
+            preferredFarmName: state.uri.queryParameters['farmName'],
           );
         },
       ),

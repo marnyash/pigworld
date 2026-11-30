@@ -32,8 +32,14 @@ void main() {
         email: 'user@example.com',
         role: UserRole.farmOwner,
       ),
-      farms: const [Farm(id: 'farm-1', name: 'Demo Farm')],
-      selectedFarm: const Farm(id: 'farm-1', name: 'Demo Farm'),
+      farms: const [
+        Farm(id: 'farm-1', name: 'Demo Farm', subscriptionPlan: 'starter'),
+      ],
+      selectedFarm: const Farm(
+        id: 'farm-1',
+        name: 'Demo Farm',
+        subscriptionPlan: 'starter',
+      ),
     );
 
     expect(RouteGuard.redirectFor(session, appHome.path), isNull);
@@ -102,6 +108,24 @@ void main() {
       selectedFarm: const Farm(id: 'farm-1', name: 'Demo Farm'),
     );
 
+    expect(RouteGuard.redirectFor(session, '/subscription'), null);
+  });
+
+  test('farm owners without a subscription are sent to billing first', () {
+    final session = Session(
+      accessToken: 'token',
+      refreshToken: 'refresh',
+      user: const User(
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        role: UserRole.farmOwner,
+      ),
+      farms: const [Farm(id: 'farm-1', name: 'Demo Farm')],
+      selectedFarm: const Farm(id: 'farm-1', name: 'Demo Farm'),
+    );
+
+    expect(RouteGuard.redirectFor(session, '/'), '/subscription');
     expect(RouteGuard.redirectFor(session, '/subscription'), null);
   });
 }

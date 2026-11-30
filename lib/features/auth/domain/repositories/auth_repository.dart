@@ -10,10 +10,14 @@ abstract interface class AuthRepository {
     bool rememberMe = false,
   });
   Future<LoginChallenge> resendLoginOtp(String challengeId);
-  Future<Session> verifyLoginOtp(String challengeId, String code);
-  Future<Session> loginWithGoogle(String idToken);
-  Future<Session> loginWithApple(String idToken);
-  Future<Session> register({
+  Future<Session> verifyLoginOtp(
+    String challengeId,
+    String code, {
+    String? preferredFarmName,
+  });
+  Future<LoginChallenge> loginWithGoogle(String idToken);
+  Future<LoginChallenge> loginWithApple(String idToken);
+  Future<LoginChallenge> register({
     required String name,
     required String email,
     required String phone,
