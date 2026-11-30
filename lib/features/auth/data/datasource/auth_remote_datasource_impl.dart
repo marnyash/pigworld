@@ -143,7 +143,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     Map<String, dynamic> data,
   ) async {
     try {
-      final response = await _dio.post<Map<String, dynamic>>(path, data: data);
+      final response = await _dio.post<Map<String, dynamic>>(
+        path,
+        data: data,
+        options: Options(receiveTimeout: ApiConfig.authChallengeReceiveTimeout),
+      );
       return LoginChallengeResponse.fromJson(response.data!);
     } on DioException catch (error) {
       throw ErrorHandler.from(error);
