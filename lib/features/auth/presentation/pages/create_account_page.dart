@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/routes/app_routes.dart';
 import '../../../../security/authorization/roles.dart';
 import '../../../../shared/widgets/pig_world_icon.dart';
-import '../providers/auth_provider.dart';
 import '../providers/auth_providers.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 
@@ -74,7 +73,7 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
       _error = null;
     });
     try {
-      final session = await ref.read(registerUseCaseProvider)(
+      final challenge = await ref.read(registerUseCaseProvider)(
         name: _name.text.trim(),
         email: _email.text.trim(),
         phone: _phone.text.trim(),
@@ -90,13 +89,23 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
             .toList(),
         pregnantPigCount: ref.read(onboardingProvider).pregnantPigCount,
       );
-      await ref.read(authServiceProvider).setRememberMe(true);
-      await ref.read(sessionManagerProvider).markActive();
-      await ref.read(onboardingStorageProvider).markCompleted();
-      ref.read(authProvider.notifier).setSession(session);
       if (mounted) {
+        final nextRoute = _role == UserRole.farmOwner
+            ? AppRoutes.subscription
+            : AppRoutes.home;
         context.go(
-          _role == UserRole.farmOwner ? AppRoutes.subscription : AppRoutes.home,
+          Uri(
+            path: AppRoutes.otpVerification,
+            queryParameters: {
+              'challengeId': challenge.id,
+              'destination': challenge.destination,
+              'rememberMe': 'true',
+              'nextRoute': nextRoute,
+              'registration': 'true',
+              if (_role == UserRole.farmOwner)
+                'farmName': _farmName.text.trim(),
+            },
+          ).toString(),
         );
       }
     } catch (error) {

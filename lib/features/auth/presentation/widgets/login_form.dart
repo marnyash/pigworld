@@ -10,6 +10,7 @@ class LoginForm extends StatefulWidget {
     this.useOtp = false,
     this.onOtpToggle,
     this.onSendOtp,
+    this.consent,
     super.key,
   });
 
@@ -19,6 +20,7 @@ class LoginForm extends StatefulWidget {
   final bool useOtp;
   final VoidCallback? onOtpToggle;
   final Future<void> Function(String email)? onSendOtp;
+  final Widget? consent;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -111,6 +113,10 @@ class _LoginFormState extends State<LoginForm> {
             ),
           ),
           const SizedBox(height: AppDimensions.spacingSmall),
+          if (widget.consent != null) ...[
+            widget.consent!,
+            const SizedBox(height: AppDimensions.spacingSmall),
+          ],
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(

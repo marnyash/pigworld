@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_routes.dart';
+import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/auth_providers.dart';
 
@@ -15,11 +16,17 @@ class OtpVerificationPage extends ConsumerStatefulWidget {
     required this.challengeId,
     required this.destination,
     required this.rememberMe,
+    this.nextRoute = AppRoutes.home,
+    this.registration = false,
+    this.preferredFarmName,
   });
 
   final String challengeId;
   final String destination;
   final bool rememberMe;
+  final String nextRoute;
+  final bool registration;
+  final String? preferredFarmName;
 
   @override
   ConsumerState<OtpVerificationPage> createState() =>
@@ -65,11 +72,15 @@ class _OtpVerificationPageState extends ConsumerState<OtpVerificationPage> {
       final session = await ref.read(verifyLoginOtpUseCaseProvider)(
         _challengeId,
         _otpController.text.trim(),
+        preferredFarmName: widget.preferredFarmName,
       );
       await ref.read(authServiceProvider).setRememberMe(widget.rememberMe);
       await ref.read(sessionManagerProvider).markActive();
       ref.read(authProvider.notifier).setSession(session);
-      if (mounted) context.go(AppRoutes.home);
+      if (widget.registration) {
+        await ref.read(onboardingStorageProvider).markCompleted();
+      }
+      if (mounted) context.go(widget.nextRoute);
     } on Object {
       if (mounted) {
         setState(

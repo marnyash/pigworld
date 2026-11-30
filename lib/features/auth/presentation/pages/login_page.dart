@@ -6,8 +6,8 @@ import '../../../../core/errors/error_handler.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../app/routes/app_routes.dart';
+import '../../domain/entities/login_challenge.dart';
 import '../../../../shared/widgets/pig_world_icon.dart';
-import '../providers/auth_provider.dart';
 import '../providers/auth_providers.dart';
 import '../services/google_sign_in_service.dart';
 import '../services/apple_sign_in_service.dart';
@@ -87,6 +87,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     const SizedBox(height: AppDimensions.spacingLarge),
                     LoginForm(
                       canSubmit: _agreementAccepted,
+                      consent: CheckboxListTile(
+                        key: const ValueKey('login-agreement-checkbox'),
+                        value: _agreementAccepted,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        dense: true,
+                        onChanged: (accepted) => setState(
+                          () => _agreementAccepted = accepted ?? false,
+                        ),
+                        title: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text('I agree to the '),
+                            _AgreementLink(
+                              label: 'User Agreement',
+                              onTap: () =>
+                                  _showAgreement(context, 'User Agreement'),
+                            ),
+                            const Text(' and '),
+                            _AgreementLink(
+                              label: 'Privacy Policy',
+                              onTap: () =>
+                                  _showAgreement(context, 'Privacy Policy'),
+                            ),
+                            const Text('.'),
+                          ],
+                        ),
+                      ),
                       onSubmit: (identifier, password, rememberMe) async {
                         if (!_agreementAccepted) return;
                         try {
@@ -123,35 +151,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           }
                         }
                       },
-                    ),
-                    const SizedBox(height: AppDimensions.spacingSmall),
-                    CheckboxListTile(
-                      key: const ValueKey('login-agreement-checkbox'),
-                      value: _agreementAccepted,
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      dense: true,
-                      onChanged: (accepted) => setState(
-                        () => _agreementAccepted = accepted ?? false,
-                      ),
-                      title: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text('I agree to the '),
-                          _AgreementLink(
-                            label: 'User Agreement',
-                            onTap: () =>
-                                _showAgreement(context, 'User Agreement'),
-                          ),
-                          const Text(' and '),
-                          _AgreementLink(
-                            label: 'Privacy Policy',
-                            onTap: () =>
-                                _showAgreement(context, 'Privacy Policy'),
-                          ),
-                          const Text('.'),
-                        ],
-                      ),
                     ),
                     const SizedBox(height: AppDimensions.spacingSmall),
                     OutlinedButton.icon(
@@ -206,11 +205,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _signInWithGoogle() async {
     try {
       final idToken = await GoogleSignInService().signIn();
-      final session = await ref.read(loginWithGoogleUseCaseProvider)(idToken);
-      await ref.read(authServiceProvider).setRememberMe(true);
-      await ref.read(sessionManagerProvider).markActive();
-      ref.read(authProvider.notifier).setSession(session);
-      if (mounted) context.go(AppRoutes.home);
+      final challenge = await ref.read(loginWithGoogleUseCaseProvider)(idToken);
+      if (mounted) _goToOtp(challenge);
     } on GoogleSignInConfigurationException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -237,11 +233,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Future<void> _signInWithApple() async {
     try {
       final idToken = await AppleSignInService().signIn();
-      final session = await ref.read(loginWithAppleUseCaseProvider)(idToken);
-      await ref.read(authServiceProvider).setRememberMe(true);
-      await ref.read(sessionManagerProvider).markActive();
-      ref.read(authProvider.notifier).setSession(session);
-      if (mounted) context.go(AppRoutes.home);
+      final challenge = await ref.read(loginWithAppleUseCaseProvider)(idToken);
+      if (mounted) _goToOtp(challenge);
     } on AppleSignInConfigurationException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -261,6 +254,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         );
       }
     }
+  }
+
+  void _goToOtp(LoginChallenge challenge) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('A sign-in code was sent to your email.')),
+    );
+    context.go(
+      Uri(
+        path: AppRoutes.otpVerification,
+        queryParameters: {
+          'challengeId': challenge.id,
+          'destination': challenge.destination,
+          'rememberMe': 'true',
+        },
+      ).toString(),
+    );
   }
 
   Future<void> _showAgreement(BuildContext context, String title) async {

@@ -43,34 +43,39 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
-  Future<Session> verifyLoginOtp(String challengeId, String code) async {
+  Future<Session> verifyLoginOtp(
+    String challengeId,
+    String code, {
+    String? preferredFarmName,
+  }) async {
     final session = await _withPreferredFarm(
       (await remote.verifyLoginOtp(challengeId, code)).toEntity(),
+      preferredFarmName: preferredFarmName,
     );
     await local.saveSession(session);
     return session;
   }
 
   @override
-  Future<Session> loginWithGoogle(String idToken) async {
-    final session = await _withPreferredFarm(
-      (await remote.loginWithGoogle(idToken)).toEntity(),
+  Future<LoginChallenge> loginWithGoogle(String idToken) async {
+    final challenge = await remote.loginWithGoogle(idToken);
+    return LoginChallenge(
+      id: challenge.challengeId,
+      destination: challenge.destination,
     );
-    await local.saveSession(session);
-    return session;
   }
 
   @override
-  Future<Session> loginWithApple(String idToken) async {
-    final session = await _withPreferredFarm(
-      (await remote.loginWithApple(idToken)).toEntity(),
+  Future<LoginChallenge> loginWithApple(String idToken) async {
+    final challenge = await remote.loginWithApple(idToken);
+    return LoginChallenge(
+      id: challenge.challengeId,
+      destination: challenge.destination,
     );
-    await local.saveSession(session);
-    return session;
   }
 
   @override
-  Future<Session> register({
+  Future<LoginChallenge> register({
     required String name,
     required String email,
     required String phone,
@@ -96,12 +101,10 @@ class AuthRepositoryImpl implements AuthRepository {
         pregnantPigCount: pregnantPigCount,
       ),
     );
-    final session = await _withPreferredFarm(
-      response.toEntity(),
-      preferredFarmName: farmName,
+    return LoginChallenge(
+      id: response.challengeId,
+      destination: response.destination,
     );
-    await local.saveSession(session);
-    return session;
   }
 
   @override
