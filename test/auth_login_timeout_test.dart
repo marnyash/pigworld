@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -7,6 +10,51 @@ import 'package:proj/features/auth/data/datasource/auth_remote_datasource_impl.d
 import 'package:proj/features/auth/data/models/login_request.dart';
 
 void main() {
+  test(
+    'login succeeds when OTP response takes longer than 15 seconds',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final responseSent = Completer<void>();
+      server.listen((request) async {
+        await Future<void>.delayed(const Duration(seconds: 16));
+        request.response
+          ..headers.contentType = ContentType.json
+          ..write(
+            jsonEncode({
+              'otp_required': true,
+              'challenge_id': 'delayed-challenge',
+              'destination': 'f***@example.test',
+            }),
+          );
+        await request.response.close();
+        responseSent.complete();
+      });
+
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'http://${server.address.address}:${server.port}/api/v1',
+          connectTimeout: ApiConfig.connectTimeout,
+          receiveTimeout: ApiConfig.receiveTimeout,
+        ),
+      );
+
+      try {
+        final result = await AuthRemoteDataSourceImpl(dio).login(
+          const LoginRequest(
+            identifier: 'farmer@example.test',
+            password: 'test-password',
+          ),
+        );
+
+        expect(result.challengeId, 'delayed-challenge');
+        await responseSent.future;
+      } finally {
+        dio.close(force: true);
+        await server.close(force: true);
+      }
+    },
+  );
+
   test('login allows time for the server to send the OTP email', () async {
     final adapter = _RecordingAdapter();
     final dio = Dio(
