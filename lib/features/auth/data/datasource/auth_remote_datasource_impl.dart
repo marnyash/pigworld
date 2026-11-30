@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../../core/errors/error_handler.dart';
+import '../../../../core/network/api_config.dart';
 import '../models/login_request.dart';
 import '../models/login_challenge_response.dart';
 import '../models/login_response.dart';
@@ -18,6 +19,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/login',
         data: request.toJson(),
+        options: Options(receiveTimeout: ApiConfig.authChallengeReceiveTimeout),
       );
       return LoginChallengeResponse.fromJson(response.data!);
     } on DioException catch (error) {
@@ -31,6 +33,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final response = await _dio.post<Map<String, dynamic>>(
         '/auth/resend-otp',
         data: {'challenge_id': challengeId},
+        options: Options(receiveTimeout: ApiConfig.authChallengeReceiveTimeout),
       );
       return LoginChallengeResponse.fromJson(response.data!);
     } on DioException catch (error) {
@@ -124,7 +127,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     Map<String, dynamic> data,
   ) async {
     try {
-      final response = await _dio.post<Map<String, dynamic>>(path, data: data);
+      final response = await _dio.post<Map<String, dynamic>>(
+        path,
+        data: data,
+        options: Options(receiveTimeout: ApiConfig.authChallengeReceiveTimeout),
+      );
       return LoginResponse.fromJson(response.data!);
     } on DioException catch (error) {
       throw ErrorHandler.from(error);
