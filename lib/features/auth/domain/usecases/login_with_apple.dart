@@ -1,4 +1,4 @@
-import '../entities/session.dart';
+import '../entities/login_challenge.dart';
 import '../repositories/auth_repository.dart';
 
 class LoginWithApple {
@@ -6,5 +6,6 @@ class LoginWithApple {
 
   final AuthRepository repository;
 
-  Future<Session> call(String idToken) => repository.loginWithApple(idToken);
+  Future<LoginChallenge> call(String idToken) =>
+      repository.loginWithApple(idToken);
 }

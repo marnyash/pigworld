@@ -29,6 +29,10 @@ void main() {
     expect(tester.widget<FilledButton>(signIn).onPressed, isNull);
     expect(find.text('User Agreement'), findsOneWidget);
     expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(
+      tester.getRect(agreement).bottom,
+      lessThan(tester.getRect(signIn).top),
+    );
 
     await tester.ensureVisible(agreement);
     await tester.pumpAndSettle();

@@ -46,16 +46,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       });
 
   @override
-  Future<LoginResponse> loginWithGoogle(String idToken) =>
-      _postForSession('/auth/google', {'id_token': idToken});
+  Future<LoginChallengeResponse> loginWithGoogle(String idToken) =>
+      _postForChallenge('/auth/google', {'id_token': idToken});
 
   @override
-  Future<LoginResponse> loginWithApple(String idToken) =>
-      _postForSession('/auth/firebase', {'id_token': idToken});
+  Future<LoginChallengeResponse> loginWithApple(String idToken) =>
+      _postForChallenge('/auth/firebase', {'id_token': idToken});
 
   @override
-  Future<LoginResponse> register(RegisterRequest request) =>
-      _postForSession('/auth/register', request.toJson());
+  Future<LoginChallengeResponse> register(RegisterRequest request) =>
+      _postForChallenge('/auth/register', request.toJson());
 
   @override
   Future<LoginResponse> refresh(String refreshToken) =>
@@ -126,6 +126,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       final response = await _dio.post<Map<String, dynamic>>(path, data: data);
       return LoginResponse.fromJson(response.data!);
+    } on DioException catch (error) {
+      throw ErrorHandler.from(error);
+    }
+  }
+
+  Future<LoginChallengeResponse> _postForChallenge(
+    String path,
+    Map<String, dynamic> data,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(path, data: data);
+      return LoginChallengeResponse.fromJson(response.data!);
     } on DioException catch (error) {
       throw ErrorHandler.from(error);
     }

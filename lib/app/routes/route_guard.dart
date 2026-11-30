@@ -44,6 +44,12 @@ abstract final class RouteGuard {
       return null;
     }
     if (session.selectedFarm == null) return '/farm-selection';
+    if (resolvedRole == UserRole.farmOwner &&
+        session.selectedFarm?.subscriptionPlan == null &&
+        location != '/payment-method' &&
+        location != '/payment-status') {
+      return '/subscription';
+    }
     return null;
   }
 
