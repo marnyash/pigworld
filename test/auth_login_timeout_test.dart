@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:proj/core/network/api_config.dart';
 import 'package:proj/features/auth/data/datasource/auth_remote_datasource_impl.dart';
 import 'package:proj/features/auth/data/models/login_request.dart';
+import 'package:proj/features/auth/data/models/register_request.dart';
+import 'package:proj/security/authorization/roles.dart';
 
 void main() {
   test(
@@ -75,6 +77,34 @@ void main() {
     expect(adapter.receiveTimeout, ApiConfig.authChallengeReceiveTimeout);
     dio.close(force: true);
   });
+
+  test(
+    'registration allows time for the server to send the OTP email',
+    () async {
+      final adapter = _RecordingAdapter();
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://api.example.test/api/v1',
+          receiveTimeout: ApiConfig.receiveTimeout,
+        ),
+      )..httpClientAdapter = adapter;
+
+      final result = await AuthRemoteDataSourceImpl(dio).register(
+        const RegisterRequest(
+          name: 'Owner',
+          email: 'owner@example.test',
+          phone: '+15551234567',
+          password: 'test-password',
+          role: UserRole.farmOwner,
+          farmName: 'Test Farm',
+        ),
+      );
+
+      expect(result.challengeId, 'test-challenge');
+      expect(adapter.receiveTimeout, ApiConfig.authChallengeReceiveTimeout);
+      dio.close(force: true);
+    },
+  );
 }
 
 class _RecordingAdapter implements HttpClientAdapter {
