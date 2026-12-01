@@ -32,8 +32,25 @@ class FarmModel extends Farm {
       motherPigCount: (json['mother_pig_count'] as num?)?.toInt() ?? 0,
       registeredPigletCount: registeredPigletCount,
       pregnantPigCount: (json['pregnant_pig_count'] as num?)?.toInt() ?? 0,
-      subscriptionPlan: json['subscription_plan'] as String?,
+      subscriptionPlan: _subscriptionPlanCode(
+        json['subscription_plan'] ?? json['subscription'],
+      ),
     );
+  }
+
+  static String? _subscriptionPlanCode(Object? value) {
+    if (value is String) return value;
+    if (value is! Map) return null;
+
+    final plan = value['plan'];
+    if (plan is String) return plan;
+    if (plan is Map) {
+      final code = plan['code'] ?? plan['plan_code'];
+      if (code != null) return code.toString();
+    }
+
+    final code = value['code'] ?? value['plan_code'];
+    return code?.toString();
   }
 
   Map<String, dynamic> toJson() => {

@@ -107,7 +107,7 @@ void main() {
     expect(RouteGuard.redirectFor(session, '/subscription'), null);
   });
 
-  test('farm owners without a subscription are sent to billing first', () {
+  test('farm owners without a subscription can continue to home', () {
     final session = Session(
       accessToken: 'token',
       refreshToken: 'refresh',
@@ -121,7 +121,7 @@ void main() {
       selectedFarm: const Farm(id: 'farm-1', name: 'Demo Farm'),
     );
 
-    expect(RouteGuard.redirectFor(session, '/'), '/subscription');
+    expect(RouteGuard.redirectFor(session, '/'), isNull);
     expect(RouteGuard.redirectFor(session, '/subscription'), null);
   });
 }

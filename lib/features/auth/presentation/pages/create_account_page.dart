@@ -90,9 +90,6 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
         pregnantPigCount: ref.read(onboardingProvider).pregnantPigCount,
       );
       if (mounted) {
-        final nextRoute = _role == UserRole.farmOwner
-            ? AppRoutes.subscription
-            : AppRoutes.home;
         context.go(
           Uri(
             path: AppRoutes.otpVerification,
@@ -100,7 +97,7 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
               'challengeId': challenge.id,
               'destination': challenge.destination,
               'rememberMe': 'true',
-              'nextRoute': nextRoute,
+              'nextRoute': AppRoutes.home,
               'registration': 'true',
               if (_role == UserRole.farmOwner)
                 'farmName': _farmName.text.trim(),
