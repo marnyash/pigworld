@@ -615,8 +615,10 @@ class _InseminatedPigCard extends StatelessWidget {
               const Spacer(),
               if (pregnancy != null) ...[
                 Text(
-                  'Due ${_date(pregnancy!.expectedFarrowingDate)}',
+                  '${_pregnancyCountdownLabel(pregnancy!)} · Due ${_date(pregnancy!.expectedFarrowingDate)}',
                   style: Theme.of(context).textTheme.bodySmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   _statusLabel(pregnancy!.status),
@@ -712,13 +714,7 @@ class _PregnancyCard extends StatelessWidget {
             ),
             _PregnancyDetail(
               label: 'Time remaining',
-              value: pregnancy.status == 'farrowed'
-                  ? 'Farrowed'
-                  : pregnancy.status == 'aborted'
-                  ? 'Aborted'
-                  : pregnancy.isOverdue
-                  ? '${-(pregnancy.daysUntilFarrowing ?? 0)} days overdue'
-                  : '${pregnancy.daysUntilFarrowing ?? 0} days',
+              value: _pregnancyCountdownLabel(pregnancy),
             ),
             _PregnancyDetail(
               label: 'Semen used',
@@ -781,4 +777,13 @@ class _ErrorState extends StatelessWidget {
 
 String _date(DateTime value) =>
     '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+String _pregnancyCountdownLabel(Pregnancy pregnancy) {
+  if (pregnancy.status == 'farrowed') return 'Farrowed';
+  if (pregnancy.status == 'aborted') return 'Aborted';
+  final days = pregnancy.daysUntilExpectedFarrowing;
+  if (days < 0) return '${-days} days overdue';
+  return '$days days until farrowing';
+}
+
 String _statusLabel(String value) => value.replaceAll('_', ' ');

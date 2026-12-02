@@ -54,14 +54,26 @@ class Pregnancy {
         .toInt();
   }
 
+  int get daysUntilExpectedFarrowing {
+    final today = DateTime.now();
+    final expectedDate = DateTime(
+      expectedFarrowingDate.year,
+      expectedFarrowingDate.month,
+      expectedFarrowingDate.day,
+    );
+    return expectedDate
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+  }
+
   bool get isOverdue =>
       status != 'farrowed' &&
       status != 'aborted' &&
-      (daysUntilFarrowing ?? 0) < 0;
+      daysUntilExpectedFarrowing < 0;
 
   bool get isDueSoon =>
       status != 'farrowed' &&
       status != 'aborted' &&
-      (daysUntilFarrowing ?? 999) >= 0 &&
-      (daysUntilFarrowing ?? 999) <= 14;
+      daysUntilExpectedFarrowing >= 0 &&
+      daysUntilExpectedFarrowing <= 14;
 }

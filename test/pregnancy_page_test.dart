@@ -81,6 +81,7 @@ void main() {
     expect(find.text('Sow One'), findsOneWidget);
     expect(find.text('Sow Three'), findsOneWidget);
     expect(find.text('Sow Two'), findsNothing);
+    expect(find.textContaining('days until farrowing'), findsWidgets);
 
     await tester.tap(
       find.byKey(const ValueKey('pig-status-label-inseminated')),
@@ -101,6 +102,22 @@ void main() {
     expect(find.text('Sow One'), findsOneWidget);
     expect(find.text('Sow Two'), findsNothing);
     expect(find.text('Sow Three'), findsNothing);
+  });
+
+  test('pregnancy countdown is derived from expected farrowing date', () {
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final pregnancy = Pregnancy(
+      id: 'pregnancy-countdown',
+      sowId: 'pig-countdown',
+      matingDate: todayDate.subtract(const Duration(days: 100)),
+      expectedFarrowingDate: todayDate.add(const Duration(days: 14)),
+      status: 'confirmed',
+    );
+
+    expect(pregnancy.daysUntilExpectedFarrowing, 14);
+    expect(pregnancy.isDueSoon, isTrue);
+    expect(pregnancy.isOverdue, isFalse);
   });
 }
 
