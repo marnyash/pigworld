@@ -37,6 +37,9 @@ abstract final class RouteGuard {
     if (location == '/subscription' && resolvedRole != UserRole.farmOwner) {
       return '/';
     }
+    if (location == '/payment-status' && resolvedRole != UserRole.farmOwner) {
+      return '/';
+    }
 
     if (isPublic(location)) return null;
     if (session == null) return '/splash';
@@ -44,6 +47,7 @@ abstract final class RouteGuard {
       return null;
     }
     if (session.selectedFarm == null) return '/farm-selection';
+    if (location == '/payment-status') return null;
     return null;
   }
 

@@ -3,18 +3,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../herd/domain/entities/animal.dart';
+import '../../../herd/presentation/pages/pig_profile_details_page.dart';
 import '../../../herd/presentation/providers/herd_provider.dart';
 import '../../domain/entities/pregnancy.dart';
 import '../providers/pregnancy_provider.dart';
 
-class PregnancyPage extends ConsumerWidget {
+class PregnancyPage extends ConsumerStatefulWidget {
   const PregnancyPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PregnancyPage> createState() => _PregnancyPageState();
+}
+
+class _PregnancyPageState extends ConsumerState<PregnancyPage>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final pregnancies = ref.watch(pregnancyProvider);
+    final herd = ref.watch(herdProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Pregnancy tracking')),
+      appBar: AppBar(
+        title: const Text('Pregnancy tracking'),
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(text: 'Inseminated pigs'),
+            Tab(text: 'Pregnancy records'),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddPregnancy(context, ref),
         icon: const Icon(Icons.add),
@@ -27,23 +58,51 @@ class PregnancyPage extends ConsumerWidget {
           onRetry: () => ref.invalidate(pregnancyProvider),
         ),
         data: (items) {
-          if (items.isEmpty) {
-            return const Center(
-              child: Text(
-                'No pregnancy records yet. Add an insemination record to begin.',
+          return TabBarView(
+            controller: _tabController,
+            children: [
+              herd.when(
+                loading: () =>
+                    const Center(child: CircularProgressIndicator()),
+                error: (error, _) => _ErrorState(
+                  message: 'Could not load pigs: $error',
+                  onRetry: () => ref.invalidate(herdProvider),
+                ),
+                data: (animals) => RefreshIndicator(
+                  onRefresh: () async => ref.refresh(pregnancyProvider.future),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    children: [
+                      const Text('Pigs marked pregnant in Herd'),
+                      const SizedBox(height: 12),
+                      _InseminatedPigGrid(items: items, animals: animals),
+                    ],
+                  ),
+                ),
               ),
-            );
-          }
-          return RefreshIndicator(
-            onRefresh: () async => ref.refresh(pregnancyProvider.future),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-              children: [
-                _Summary(items: items),
-                const SizedBox(height: 16),
-                _PregnancyGrid(items: items),
-              ],
-            ),
+              RefreshIndicator(
+                onRefresh: () async => ref.refresh(pregnancyProvider.future),
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                  children: items.isEmpty
+                      ? const [
+                          Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text(
+                                'No pregnancy records yet. Add an insemination record to begin.',
+                              ),
+                            ),
+                          ),
+                        ]
+                      : [
+                          _Summary(items: items),
+                          const SizedBox(height: 16),
+                          _PregnancyGrid(items: items),
+                        ],
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -244,6 +303,178 @@ class _Summary extends StatelessWidget {
               color: AppColors.danger,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InseminatedPigGrid extends StatelessWidget {
+  const _InseminatedPigGrid({required this.items, required this.animals});
+
+  final List<Pregnancy> items;
+  final List<Animal> animals;
+
+  @override
+  Widget build(BuildContext context) {
+    final pregnantAnimals = animals.where((animal) => animal.isPregnant).toList();
+    if (pregnantAnimals.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: Text('No pigs are marked pregnant yet.')),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: pregnantAnimals.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: 210,
+      ),
+      itemBuilder: (context, index) {
+        final animal = pregnantAnimals[index];
+        final pregnancy = items
+            .where((item) => item.sowId == animal.id)
+            .firstOrNull;
+        return _InseminatedPigCard(
+          pregnancy: pregnancy,
+          animal: animal,
+          onTap: () => _showInseminatedPigDetails(context, animal, pregnancy),
+        );
+      },
+    );
+  }
+}
+
+void _showInseminatedPigDetails(
+  BuildContext context,
+  Animal animal,
+  Pregnancy? pregnancy,
+) {
+  Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => PigProfileDetailsPage(
+        animal: animal,
+        sections: pregnancy == null
+            ? const []
+            : [
+                PigProfileSection(
+                  title: 'Insemination Details',
+                  details: [
+                    PigProfileValue(
+                      label: 'Status',
+                      value: _statusLabel(pregnancy.status),
+                    ),
+                    PigProfileValue(
+                      label: 'Days pregnant',
+                      value: '${pregnancy.daysPregnant}',
+                    ),
+                    PigProfileValue(
+                      label: 'Insemination date',
+                      value: _date(pregnancy.matingDate),
+                    ),
+                    PigProfileValue(
+                      label: 'Expected farrowing',
+                      value: _date(pregnancy.expectedFarrowingDate),
+                    ),
+                    if (pregnancy.semenUsed?.trim().isNotEmpty == true)
+                      PigProfileValue(
+                        label: 'Semen used',
+                        value: pregnancy.semenUsed!,
+                      ),
+                    if (pregnancy.expectedLitterSize != null)
+                      PigProfileValue(
+                        label: 'Expected litter',
+                        value: '${pregnancy.expectedLitterSize}',
+                      ),
+                    if (pregnancy.notes?.trim().isNotEmpty == true)
+                      PigProfileValue(
+                        label: 'Notes',
+                        value: pregnancy.notes!,
+                      ),
+                  ],
+                ),
+              ],
+      ),
+    ),
+  );
+}
+
+class _InseminatedPigCard extends StatelessWidget {
+  const _InseminatedPigCard({
+    required this.pregnancy,
+    required this.animal,
+    required this.onTap,
+  });
+
+  final Pregnancy? pregnancy;
+  final Animal animal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = pregnancy?.isOverdue == true
+        ? AppColors.danger
+      : pregnancy?.isDueSoon == true
+        ? AppColors.warmGold
+        : AppColors.primaryGreen;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: statusColor.withValues(alpha: .14),
+                    child: Icon(Icons.favorite_outline, color: statusColor, size: 20),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                        animal.name?.trim().isNotEmpty == true
+                          ? animal.name!
+                          : animal.tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text('Pig ID: ${animal.id}', style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 6),
+              Text('Type: ${animal.type.isEmpty ? 'Pig' : animal.type}'),
+              Text('Sex: ${animal.sex.isEmpty ? 'Unknown' : animal.sex}'),
+              if (animal.weightKg != null) Text('Weight: ${animal.weightKg} kg'),
+              if (pregnancy != null)
+                Text('Days pregnant: ${pregnancy!.daysPregnant}')
+              else
+                const Text('Pregnant'),
+              const Spacer(),
+              if (pregnancy != null) ...[
+                Text(
+                  'Due ${_date(pregnancy!.expectedFarrowingDate)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  _statusLabel(pregnancy!.status),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: statusColor),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );

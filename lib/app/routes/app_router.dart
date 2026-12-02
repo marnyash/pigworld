@@ -10,6 +10,7 @@ import '../../features/health/presentation/pages/medication_page.dart';
 import '../../features/health/presentation/pages/deworming_page.dart';
 import '../../features/health/presentation/pages/mortality_page.dart';
 import '../../features/breeding/presentation/pages/breeding_page.dart';
+import '../../features/breeding/presentation/pages/pregnancy_page.dart';
 import '../../features/feed/presentation/pages/feed_page.dart';
 import '../../features/feed/presentation/providers/feed_provider.dart';
 import '../../features/inventory/presentation/pages/inventory_page.dart';
@@ -137,16 +138,19 @@ abstract final class AppRouter {
           final challengeId = state.uri.queryParameters['challengeId'] ?? '';
           final destination = state.uri.queryParameters['destination'] ?? '';
           final rememberMe = state.uri.queryParameters['rememberMe'] == 'true';
+          final registration =
+              state.uri.queryParameters['registration'] == 'true';
           final requestedNextRoute =
               state.uri.queryParameters['nextRoute'] ?? AppRoutes.home;
           return OtpVerificationPage(
             challengeId: challengeId,
             destination: destination,
             rememberMe: rememberMe,
-            nextRoute: requestedNextRoute == AppRoutes.subscription
+            nextRoute: registration &&
+                    requestedNextRoute == AppRoutes.subscription
                 ? AppRoutes.subscription
                 : AppRoutes.home,
-            registration: state.uri.queryParameters['registration'] == 'true',
+            registration: registration,
             preferredFarmName: state.uri.queryParameters['farmName'],
           );
         },
@@ -203,6 +207,13 @@ abstract final class AppRouter {
             builder: (context, state) => const PermissionRoute(
               permission: AppPermission.manageBreeding,
               child: BreedingPage(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.pregnancy,
+            builder: (context, state) => const PermissionRoute(
+              permission: AppPermission.manageBreeding,
+              child: PregnancyPage(),
             ),
           ),
           GoRoute(

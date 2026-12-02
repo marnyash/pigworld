@@ -21,7 +21,8 @@ const pigProfileActions = [
     femaleOnly: true,
   ),
   PigProfileAction(label: 'Dry off', recordType: 'lifecycle', femaleOnly: true),
-  PigProfileAction(label: 'Breeding', recordType: 'lifecycle'),
+  PigProfileAction(label: 'Insemination', recordType: 'lifecycle'),
+  PigProfileAction(label: 'Hoof Cutting', recordType: 'health'),
   PigProfileAction(
     label: 'Pregnant',
     recordType: 'lifecycle',

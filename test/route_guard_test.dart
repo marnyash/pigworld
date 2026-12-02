@@ -123,5 +123,30 @@ void main() {
 
     expect(RouteGuard.redirectFor(session, '/'), isNull);
     expect(RouteGuard.redirectFor(session, '/subscription'), null);
+    expect(RouteGuard.redirectFor(session, '/payment-method'), null);
+    expect(RouteGuard.redirectFor(session, '/payment-status'), null);
+  });
+
+  test('farm owners with a subscription can continue to home', () {
+    final session = Session(
+      accessToken: 'token',
+      refreshToken: 'refresh',
+      user: const User(
+        id: 'user-1',
+        name: 'Test User',
+        email: 'user@example.com',
+        role: UserRole.farmOwner,
+      ),
+      farms: const [
+        Farm(id: 'farm-1', name: 'Demo Farm', subscriptionPlan: 'starter'),
+      ],
+      selectedFarm: const Farm(
+        id: 'farm-1',
+        name: 'Demo Farm',
+        subscriptionPlan: 'starter',
+      ),
+    );
+
+    expect(RouteGuard.redirectFor(session, '/'), isNull);
   });
 }

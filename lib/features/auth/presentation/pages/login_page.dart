@@ -139,7 +139,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               ),
                             );
                             context.go(
-                              '${AppRoutes.otpVerification}?challengeId=${Uri.encodeComponent(challenge.id)}&destination=${Uri.encodeComponent(challenge.destination)}&rememberMe=$rememberMe',
+                              '${AppRoutes.otpVerification}?challengeId=${Uri.encodeComponent(challenge.id)}&destination=${Uri.encodeComponent(challenge.destination)}&rememberMe=$rememberMe&nextRoute=${Uri.encodeComponent(AppRoutes.home)}&registration=false',
                             );
                           }
                         } on ApiException catch (error) {

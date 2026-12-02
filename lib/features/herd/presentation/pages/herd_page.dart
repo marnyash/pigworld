@@ -2,8 +2,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/routes/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_dimensions.dart';
 import '../../../../l10n/generated/app_localizations.dart';
@@ -565,30 +567,6 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
       child: ListView(
         padding: const EdgeInsets.all(AppDimensions.pagePadding),
         children: [
-          if (!isCreating) ...[
-            Text('Pig actions', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Text(
-              'Tap an action to choose a date.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final action in pigProfileActionsForSex(_sex))
-                  OutlinedButton(
-                    onPressed: _saving
-                        ? null
-                        : () => _recordPigAction(context, ref, animal!, action),
-                    child: Text(action.label),
-                  ),
-              ],
-            ),
-            const Divider(),
-            const SizedBox(height: AppDimensions.spacingSmall),
-          ],
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
@@ -599,7 +577,7 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
                     ? Image.memory(_imageBytes!, fit: BoxFit.cover)
                     : animal?.imageUrl == null
                     ? const ColoredBox(
-                        color: AppColors.pigPink,
+                        color: AppColors.primaryContainer,
                         child: Icon(Icons.pets_outlined, size: 64),
                       )
                     : Image.network(
@@ -607,7 +585,7 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
                         key: ValueKey(animal!.imageUrl),
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const ColoredBox(
-                          color: AppColors.pigPink,
+                          color: AppColors.primaryContainer,
                           child: Icon(Icons.broken_image_outlined, size: 48),
                         ),
                       ),
@@ -741,6 +719,35 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
               icon: const Icon(Icons.calendar_month_outlined),
             ),
           ),
+          if (!isCreating) ...[
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Text('Health Status', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Text(
+              'Tap a status to choose a date.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final action in pigProfileActionsForSex(_sex))
+                  OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () {
+                            if (action.label == 'Insemination') {
+                              context.go(AppRoutes.pregnancy);
+                              return;
+                            }
+                            _recordPigAction(context, ref, animal!, action);
+                          },
+                    child: Text(action.label),
+                  ),
+              ],
+            ),
+          ],
           const Divider(),
           const SizedBox(height: AppDimensions.spacingMedium),
           ListTile(
@@ -1152,7 +1159,7 @@ class _AnimalCard extends StatelessWidget {
     final photoTag = 'animal-photo-${animal.id}';
     final photo = !hasPhoto
         ? const ColoredBox(
-            color: AppColors.pigPink,
+          color: AppColors.primaryContainer,
             child: Center(
               child: Icon(
                 Icons.pets_outlined,
@@ -1166,7 +1173,7 @@ class _AnimalCard extends StatelessWidget {
             key: ValueKey(imageUrl),
             fit: BoxFit.cover,
             errorBuilder: (_, _, _) => const ColoredBox(
-              color: AppColors.pigPink,
+              color: AppColors.primaryContainer,
               child: Center(
                 child: Icon(
                   Icons.broken_image_outlined,

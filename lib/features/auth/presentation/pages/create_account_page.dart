@@ -108,6 +108,9 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
               'challengeId': challenge.id,
               'destination': challenge.destination,
               'rememberMe': 'true',
+              'nextRoute': _role == UserRole.farmOwner
+                  ? AppRoutes.subscription
+                  : AppRoutes.home,
               'registration': 'true',
               if (_role == UserRole.farmOwner)
                 'farmName': _farmName.text.trim(),

@@ -8,6 +8,7 @@ abstract final class AppRoutes {
   static const deworming = '/health/deworming';
   static const mortality = '/health/mortality';
   static const breeding = '/breeding';
+  static const pregnancy = '/pregnancy';
   static const settings = '/settings';
   static const settingsDetails = '/settings/details';
   static const feed = '/feed';
