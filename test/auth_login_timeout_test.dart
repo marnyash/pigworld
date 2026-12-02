@@ -72,7 +72,6 @@ void main() {
         password: 'test-password',
       ),
     );
-
     expect(result.challengeId, 'test-challenge');
     expect(adapter.receiveTimeout, ApiConfig.authChallengeReceiveTimeout);
     dio.close(force: true);
@@ -101,7 +100,7 @@ void main() {
       );
 
       expect(result.challengeId, 'test-challenge');
-      expect(adapter.receiveTimeout, ApiConfig.authChallengeReceiveTimeout);
+      expect(adapter.receiveTimeout, ApiConfig.registrationReceiveTimeout);
       dio.close(force: true);
     },
   );

@@ -264,6 +264,16 @@ class _HealthPageState extends ConsumerState<HealthPage>
                             'mortality';
                       },
                     ),
+                    const SizedBox(width: 8),
+                    _FilterChip(
+                      label: 'Lifecycle',
+                      isSelected: _typeFilter == 'lifecycle',
+                      onSelected: () {
+                        setState(() => _typeFilter = 'lifecycle');
+                        ref.read(healthTypeFilterProvider.notifier).state =
+                            'lifecycle';
+                      },
+                    ),
                   ],
                 ),
               ),

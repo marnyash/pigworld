@@ -26,6 +26,8 @@ abstract interface class AuthRepository {
     String? farmName,
     String? inviteCode,
     int motherPigCount = 0,
+    int malePigCount = 0,
+    int femalePigCount = 0,
     List<Map<String, dynamic>> pigletGroups = const [],
     int? pregnantPigCount,
   });
