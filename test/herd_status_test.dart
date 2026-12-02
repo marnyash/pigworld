@@ -65,6 +65,107 @@ void main() {
     expect(find.byIcon(Icons.pets_outlined), findsOneWidget);
   });
 
+  testWidgets('pig profile uses typed health records, not diagnosis keywords', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final oldTreatment = _healthRecord(
+      id: 'treatment-1',
+      type: 'treatment',
+      visitDate: DateTime(2025, 2, 1),
+    );
+    final unrelatedRecord = _healthRecord(
+      id: 'health-1',
+      type: 'health',
+      visitDate: DateTime(2025, 3, 1),
+      diagnosis: 'Previously treated and pregnant',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          healthRecordsProvider.overrideWith(
+            () => _TestHealthRecordsNotifier([unrelatedRecord, oldTreatment]),
+          ),
+          pregnancyProvider.overrideWith(_TestPregnancyNotifier.new),
+        ],
+        child: MaterialApp(
+          home: PigProfileDetailsPage(
+            animal: Animal(
+              id: 'pig-1',
+              tag: 'TAG-1',
+              type: 'sow',
+              sex: 'female',
+              status: 'active',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(await _profileValue(tester, 'Treated'), '01/02/2025');
+    expect(await _profileValue(tester, 'Pregnant'), 'No');
+    expect(
+      find.byKey(const ValueKey('pig-profile-detail-Pregnancy')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('pig profile uses pregnancy records for insemination status', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final matingDate = DateTime(2025, 2, 1);
+    final confirmationDate = DateTime(2025, 2, 20);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          healthRecordsProvider.overrideWith(_TestHealthRecordsNotifier.new),
+          pregnancyProvider.overrideWith(
+            () => _TestPregnancyNotifier([
+              Pregnancy(
+                id: 'pregnancy-1',
+                sowId: 'pig-1',
+                matingDate: matingDate,
+                confirmationDate: confirmationDate,
+                expectedFarrowingDate: DateTime(2025, 5, 25),
+                status: 'confirmed',
+              ),
+            ]),
+          ),
+        ],
+        child: MaterialApp(
+          home: PigProfileDetailsPage(
+            animal: Animal(
+              id: 'pig-1',
+              tag: 'TAG-1',
+              type: 'sow',
+              sex: 'female',
+              status: 'active',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(await _profileValue(tester, 'Inseminated'), '01/02/2025');
+    expect(await _profileValue(tester, 'Pregnant'), 'Since 20/02/2025');
+    expect(
+      find.byKey(const ValueKey('pig-profile-detail-Pregnancy')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('entering and saving pig details does not use disposed inputs', (
     WidgetTester tester,
   ) async {
@@ -151,13 +252,51 @@ class _TestAuthNotifier extends AuthNotifier {
 }
 
 class _TestHealthRecordsNotifier extends HealthRecordsNotifier {
+  _TestHealthRecordsNotifier([this.records = const []]);
+
+  final List<HealthRecord> records;
+
   @override
-  Future<List<HealthRecord>> build() async => [];
+  Future<List<HealthRecord>> build() async => records;
 }
 
 class _TestPregnancyNotifier extends PregnancyNotifier {
+  _TestPregnancyNotifier([this.pregnancies = const []]);
+
+  final List<Pregnancy> pregnancies;
+
   @override
-  Future<List<Pregnancy>> build() async => [];
+  Future<List<Pregnancy>> build() async => pregnancies;
+}
+
+HealthRecord _healthRecord({
+  required String id,
+  required String type,
+  required DateTime visitDate,
+  String status = 'healthy',
+  String? diagnosis,
+}) => HealthRecord(
+  id: id,
+  farmId: 'farm-1',
+  pigId: 'pig-1',
+  type: type,
+  status: status,
+  symptoms: const [],
+  diagnosis: diagnosis,
+  visitDate: visitDate,
+  attachmentUrls: const [],
+  createdAt: visitDate,
+  updatedAt: visitDate,
+);
+
+Future<String> _profileValue(WidgetTester tester, String label) async {
+  final row = find.byKey(ValueKey('pig-profile-detail-$label'));
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  return tester
+      .widgetList<Text>(find.descendant(of: row, matching: find.byType(Text)))
+      .last
+      .data!;
 }
 
 class _FakeHerdApi extends HerdApi {

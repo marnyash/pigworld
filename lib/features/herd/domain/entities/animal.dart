@@ -1,3 +1,5 @@
+import '../../../../core/utils/date_utils.dart';
+
 class Animal {
   const Animal({
     required this.id,
@@ -55,17 +57,11 @@ class Animal {
     sex: '${json['sex'] ?? ''}',
     status: '${json['status'] ?? 'active'}',
     name: json['name'] as String?,
-    birthDate: json['birth_date'] == null
-        ? null
-        : DateTime.tryParse('${json['birth_date']}'),
+    birthDate: parseApiDate(json['birth_date']),
     weightKg: (json['weight_kg'] as num?)?.toDouble(),
     isPregnant: json['is_pregnant'] as bool? ?? false,
-    lastDewormedAt: json['last_dewormed_at'] == null
-        ? null
-        : DateTime.tryParse('${json['last_dewormed_at']}'),
-    lastVaccinatedAt: json['last_vaccinated_at'] == null
-        ? null
-        : DateTime.tryParse('${json['last_vaccinated_at']}'),
+    lastDewormedAt: parseApiDate(json['last_dewormed_at']),
+    lastVaccinatedAt: parseApiDate(json['last_vaccinated_at']),
     notes: json['notes'] as String?,
     imageUrl: json['image_url'] as String?,
   );

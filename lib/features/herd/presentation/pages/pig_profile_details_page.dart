@@ -43,6 +43,7 @@ class PigProfileDetailsPage extends ConsumerWidget {
             .where((record) => record.sowId == animal.id)
             .toList()
           ..sort((a, b) => b.matingDate.compareTo(a.matingDate));
+    final latestPregnancy = pregnancies.firstOrNull;
     final activePregnancy = pregnancies
         .where(
           (record) => record.status != 'farrowed' && record.status != 'aborted',
@@ -50,43 +51,34 @@ class PigProfileDetailsPage extends ConsumerWidget {
         .firstOrNull;
     final latestTreated = _latestHealthEvent(
       healthRecords,
-      (record) =>
-          record.type == 'treatment' || _contains(record.diagnosis, 'treated'),
+      (record) => record.type.trim().toLowerCase() == 'treatment',
     );
     final latestVaccinated = _latestHealthEvent(
       healthRecords,
-      (record) =>
-          record.type == 'vaccination' ||
-          _contains(record.diagnosis, 'vaccinated'),
+      (record) => record.type.trim().toLowerCase() == 'vaccination',
     );
     final latestReportedSick = _latestHealthEvent(
       healthRecords,
-      (record) =>
-          _contains(record.diagnosis, 'sick') ||
-          (record.type != 'treatment' &&
-              (record.status == 'critical' || record.status == 'recovering')),
-    );
-    final latestInsemination = _latestHealthEvent(
-      healthRecords,
-      (record) => _contains(record.diagnosis, 'insemination'),
-    );
-    final latestPregnantEvent = _latestHealthEvent(
-      healthRecords,
-      (record) => _contains(record.diagnosis, 'pregnant'),
+      (record) => const {
+        'critical',
+        'recovering',
+      }.contains(record.status.trim().toLowerCase()),
     );
     final latestCastration = _latestHealthEvent(
       healthRecords,
-      (record) => _contains(record.diagnosis, 'castrated'),
+      (record) =>
+          record.type.trim().toLowerCase() == 'lifecycle' &&
+          record.diagnosis?.trim().toLowerCase() == 'castrated',
     );
     final isFemale = animal.sex.trim().toLowerCase() == 'female';
     final isPregnant =
         animal.isPregnant ||
-        activePregnancy != null ||
-        latestPregnantEvent != null;
+        const {
+          'confirmed',
+          'high_risk',
+        }.contains(activePregnancy?.status.trim().toLowerCase());
     final pregnantSince =
-        activePregnancy?.confirmationDate ??
-        activePregnancy?.matingDate ??
-        latestPregnantEvent?.visitDate;
+        activePregnancy?.confirmationDate ?? activePregnancy?.matingDate;
     final today = DateTime.now();
     final dueDays = activePregnancy == null
         ? null
@@ -171,7 +163,7 @@ class PigProfileDetailsPage extends ConsumerWidget {
                       ? 'Active'
                       : _titleCase(animal.status),
                 ),
-                if (animal.isPregnant) ...[
+                if (isFemale && isPregnant) ...[
                   const Divider(height: 1),
                   const _ProfileDetail(label: 'Pregnancy', value: 'Pregnant'),
                 ],
@@ -214,9 +206,9 @@ class PigProfileDetailsPage extends ConsumerWidget {
                   const Divider(height: 1),
                   _ProfileDetail(
                     label: 'Inseminated',
-                    value: activePregnancy != null
-                        ? _date(activePregnancy.matingDate)
-                        : _eventDate(latestInsemination),
+                    value: latestPregnancy != null
+                        ? _date(latestPregnancy.matingDate)
+                        : 'Not recorded',
                   ),
                   const Divider(height: 1),
                   _ProfileDetail(
@@ -537,6 +529,7 @@ class _ProfileDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
+    key: ValueKey('pig-profile-detail-$label'),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
     child: Row(
       children: [
@@ -591,9 +584,6 @@ HealthRecord? _latestHealthEvent(
   }
   return null;
 }
-
-bool _contains(String? value, String query) =>
-    value?.toLowerCase().contains(query) ?? false;
 
 String _eventDate(HealthRecord? record) =>
     record == null ? 'Not recorded' : _date(record.visitDate);

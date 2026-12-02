@@ -1,3 +1,5 @@
+import '../../../../core/utils/date_utils.dart';
+
 class HealthRecord {
   final String id;
   final String farmId;
@@ -37,6 +39,12 @@ class HealthRecord {
   });
 
   factory HealthRecord.fromJson(Map<String, dynamic> json) {
+    final visitDate =
+        parseApiDate(json['visit_date']) ?? parseApiDate(json['created_at']);
+    if (visitDate == null) {
+      throw const FormatException('Health record has an invalid visit date.');
+    }
+
     return HealthRecord(
       id: json['id']?.toString() ?? '',
       farmId: json['farm_id']?.toString() ?? '',
@@ -48,22 +56,14 @@ class HealthRecord {
       medication: json['medication'] as String?,
       dosage: json['dosage'] as String?,
       veterinarian: json['veterinarian'] as String?,
-      visitDate:
-          DateTime.tryParse(json['visit_date']?.toString() ?? '') ??
-          DateTime.now(),
-      nextCheckupDate: DateTime.tryParse(
-        json['next_checkup_date']?.toString() ?? '',
-      ),
+      visitDate: visitDate,
+      nextCheckupDate: parseApiDate(json['next_checkup_date']),
       notes: json['notes'] as String?,
       attachmentUrls: List<String>.from(
         (json['attachment_urls'] as List<dynamic>?) ?? [],
       ),
-      createdAt:
-          DateTime.tryParse(json['created_at']?.toString() ?? '') ??
-          DateTime.now(),
-      updatedAt:
-          DateTime.tryParse(json['updated_at']?.toString() ?? '') ??
-          DateTime.now(),
+      createdAt: parseApiDate(json['created_at']) ?? visitDate,
+      updatedAt: parseApiDate(json['updated_at']) ?? visitDate,
     );
   }
 

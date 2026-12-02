@@ -1,4 +1,5 @@
 import '../../domain/entities/pregnancy.dart';
+import '../../../../core/utils/date_utils.dart';
 
 class PregnancyModel extends Pregnancy {
   const PregnancyModel({
@@ -23,10 +24,22 @@ class PregnancyModel extends Pregnancy {
   });
 
   factory PregnancyModel.fromJson(Map<String, dynamic> json) {
-    DateTime requiredDate(String key) =>
-        DateTime.tryParse('${json[key]}') ?? DateTime(1970);
-    DateTime? optionalDate(String key) =>
-        json[key] == null ? null : DateTime.tryParse('${json[key]}');
+    DateTime requiredDate(String key) {
+      final date = parseApiDate(json[key]);
+      if (date == null) {
+        throw FormatException('Pregnancy field "$key" has an invalid date.');
+      }
+      return date;
+    }
+
+    DateTime? optionalDate(String key) => parseApiDate(json[key]);
+
+    final matingDate = requiredDate('mating_date');
+    final expectedFarrowingDate =
+        parseApiDate(
+          json['expected_farrowing_date'] ?? json['expected_farrowing'],
+        ) ??
+        matingDate.add(const Duration(days: 114));
     final sow = json['sow'] as Map<String, dynamic>?;
     final boar = json['boar'] as Map<String, dynamic>?;
 
@@ -37,9 +50,9 @@ class PregnancyModel extends Pregnancy {
       boarId: json['boar_id'] as String?,
       boarTag: boar?['tag'] as String?,
       semenUsed: json['semen_used'] as String?,
-      matingDate: requiredDate('mating_date'),
+      matingDate: matingDate,
       confirmationDate: optionalDate('confirmation_date'),
-      expectedFarrowingDate: requiredDate('expected_farrowing_date'),
+      expectedFarrowingDate: expectedFarrowingDate,
       actualFarrowingDate: optionalDate('actual_farrowing_date'),
       status: '${json['status'] ?? 'suspected'}',
       expectedLitterSize: json['expected_litter_size'] as int?,

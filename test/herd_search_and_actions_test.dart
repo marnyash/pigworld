@@ -50,7 +50,6 @@ void main() {
     expect(labels, [
       'Treated',
       'Weaned',
-      'Insemination',
       'Hoof Cutting',
       'Castrated',
       'Vaccinated',
