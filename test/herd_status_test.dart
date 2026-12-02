@@ -47,6 +47,48 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('editing a pig shows dated actions at the top of the form', (
+    WidgetTester tester,
+  ) async {
+    final api = _FakeHerdApi(
+      animals: const [
+        Animal(
+          id: 'animal-1',
+          tag: 'PIG-001',
+          type: 'sow',
+          sex: 'female',
+          status: 'active',
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(_TestAuthNotifier.new),
+          herdApiProvider.overrideWithValue(api),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HerdPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(PopupMenuButton<String>).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pig actions'), findsOneWidget);
+    expect(find.text('Treated'), findsOneWidget);
+    expect(find.text('Gives birth'), findsOneWidget);
+    expect(find.text('Pregnant'), findsOneWidget);
+    expect(find.text('Castrated'), findsNothing);
+    expect(find.text('Deworming'), findsOneWidget);
+  });
+
   testWidgets('herd page does not show the herd status summary', (
     WidgetTester tester,
   ) async {
@@ -91,12 +133,13 @@ class _TestAuthNotifier extends AuthNotifier {
 }
 
 class _FakeHerdApi extends HerdApi {
-  _FakeHerdApi() : super(Dio());
+  _FakeHerdApi({this.animals = const []}) : super(Dio());
 
   final createdTags = <String>[];
+  final List<Animal> animals;
 
   @override
-  Future<List<Animal>> fetchAnimals(String farmId) async => [];
+  Future<List<Animal>> fetchAnimals(String farmId) async => animals;
 
   @override
   Future<Animal> createAnimal({

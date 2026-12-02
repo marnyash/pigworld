@@ -565,6 +565,30 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
       child: ListView(
         padding: const EdgeInsets.all(AppDimensions.pagePadding),
         children: [
+          if (!isCreating) ...[
+            Text('Pig actions', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Text(
+              'Tap an action to choose a date.',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final action in pigProfileActionsForSex(_sex))
+                  OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () => _recordPigAction(context, ref, animal!, action),
+                    child: Text(action.label),
+                  ),
+              ],
+            ),
+            const Divider(),
+            const SizedBox(height: AppDimensions.spacingSmall),
+          ],
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
@@ -718,28 +742,6 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
             ),
           ),
           const Divider(),
-          Text('Health status', style: Theme.of(context).textTheme.titleMedium),
-          if (!isCreating) ...[
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Text(
-              'Record an event date',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final action in pigProfileActionsForSex(_sex))
-                  OutlinedButton(
-                    onPressed: _saving
-                        ? null
-                        : () => _recordPigAction(context, ref, animal!, action),
-                    child: Text(action.label),
-                  ),
-              ],
-            ),
-          ],
           const SizedBox(height: AppDimensions.spacingMedium),
           ListTile(
             contentPadding: EdgeInsets.zero,
