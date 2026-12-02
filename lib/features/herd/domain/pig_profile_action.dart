@@ -21,7 +21,11 @@ const pigProfileActions = [
     femaleOnly: true,
   ),
   PigProfileAction(label: 'Dry off', recordType: 'lifecycle', femaleOnly: true),
-  PigProfileAction(label: 'Breeding', recordType: 'lifecycle'),
+  PigProfileAction(
+    label: 'Insemination',
+    recordType: 'lifecycle',
+    femaleOnly: true,
+  ),
   PigProfileAction(
     label: 'Pregnant',
     recordType: 'lifecycle',
@@ -31,6 +35,7 @@ const pigProfileActions = [
   PigProfileAction(label: 'Castrated', recordType: 'lifecycle', maleOnly: true),
   PigProfileAction(label: 'Vaccinated', recordType: 'vaccination'),
   PigProfileAction(label: 'Deworming', recordType: 'deworming'),
+  PigProfileAction(label: 'Hoof cutting', recordType: 'lifecycle'),
 ];
 
 List<PigProfileAction> pigProfileActionsForSex(String sex) => pigProfileActions

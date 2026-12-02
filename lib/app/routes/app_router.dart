@@ -464,11 +464,6 @@ class _AppDrawer extends ConsumerWidget {
                       route: AppRoutes.health,
                     ),
                     _ListTile(
-                      assetName: 'syringe',
-                      title: 'Medication',
-                      route: AppRoutes.medication,
-                    ),
-                    _ListTile(
                       assetName: 'Growth',
                       title: l10n.growth,
                       route: AppRoutes.growth,

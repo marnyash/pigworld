@@ -6,15 +6,58 @@ import 'package:proj/features/auth/domain/entities/session.dart';
 import 'package:proj/features/auth/domain/entities/user.dart';
 import 'package:proj/features/auth/presentation/providers/auth_provider.dart';
 import 'package:proj/features/breeding/domain/entities/pregnancy.dart';
+import 'package:proj/features/breeding/presentation/pages/breeding_page.dart';
 import 'package:proj/features/breeding/presentation/pages/pregnancy_page.dart';
 import 'package:proj/features/breeding/presentation/providers/pregnancy_provider.dart';
 import 'package:proj/features/herd/domain/entities/animal.dart';
 import 'package:proj/features/herd/presentation/pages/herd_page.dart';
 import 'package:proj/features/herd/presentation/providers/herd_provider.dart';
+import 'package:proj/features/health/domain/entities/health_record.dart';
+import 'package:proj/features/health/presentation/providers/health_providers.dart';
 import 'package:proj/l10n/generated/app_localizations.dart';
 import 'package:proj/security/authorization/roles.dart';
 
 void main() {
+  testWidgets('insemination View side drawer lists inseminated pigs', (
+    tester,
+  ) async {
+    _TestHealthRecordsNotifier.items = [
+      HealthRecord(
+        id: 'insemination-44',
+        farmId: 'farm-1',
+        pigId: '44',
+        type: 'lifecycle',
+        status: 'healthy',
+        symptoms: const [],
+        diagnosis: 'Insemination',
+        visitDate: DateTime(2026, 1, 11),
+        attachmentUrls: const [],
+        createdAt: DateTime(2026, 1, 11),
+        updatedAt: DateTime(2026, 1, 11),
+      ),
+    ];
+    _TestPregnancyNotifier.items = [
+      Pregnancy(
+        id: 'pregnancy-1',
+        sowId: '42',
+        sowTag: 'FEMALE-42',
+        matingDate: DateTime(2026, 1, 10),
+        expectedFarrowingDate: DateTime(2026, 5, 4),
+        status: 'confirmed',
+      ),
+    ];
+    await tester.pumpWidget(_testApp(const BreedingPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('View'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inseminated pigs'), findsOneWidget);
+    expect(find.text('FEMALE-42'), findsOneWidget);
+    expect(find.text('FEMALE-44'), findsOneWidget);
+    expect(find.textContaining('Inseminated 2026-01-10'), findsOneWidget);
+  });
+
   testWidgets('female pig insemination selection uses its Pig ID', (
     tester,
   ) async {
@@ -73,7 +116,8 @@ void main() {
     await tester.tap(find.text('Edit'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Pregnancy report'));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -1600));
+    await tester.pumpAndSettle();
     expect(find.text('Pregnancy report'), findsOneWidget);
     expect(find.text('Confirmed · inseminated 10/1/2026'), findsOneWidget);
     expect(find.textContaining('MALE-43'), findsNothing);
@@ -85,6 +129,7 @@ Widget _testApp(Widget child) => ProviderScope(
     authProvider.overrideWith(_TestAuthNotifier.new),
     herdProvider.overrideWith(_TestHerdNotifier.new),
     pregnancyProvider.overrideWith(_TestPregnancyNotifier.new),
+    healthRecordsProvider.overrideWith(_TestHealthRecordsNotifier.new),
   ],
   child: MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -129,6 +174,13 @@ class _TestHerdNotifier extends HerdNotifier {
       sex: 'male',
       status: 'active',
     ),
+    Animal(
+      id: '44',
+      tag: 'FEMALE-44',
+      type: 'sow',
+      sex: 'female',
+      status: 'active',
+    ),
   ];
 }
 
@@ -153,4 +205,11 @@ class _TestPregnancyNotifier extends PregnancyNotifier {
   }) async {
     createdSowId = sowId;
   }
+}
+
+class _TestHealthRecordsNotifier extends HealthRecordsNotifier {
+  static List<HealthRecord> items = const [];
+
+  @override
+  Future<List<HealthRecord>> build() async => items;
 }

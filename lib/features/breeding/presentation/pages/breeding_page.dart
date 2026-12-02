@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../shared/components/bottom_navigation.dart';
+import '../providers/pregnancy_provider.dart';
 import '../../../herd/domain/entities/animal.dart';
 import '../../../herd/presentation/providers/herd_provider.dart';
+import '../../../health/presentation/providers/health_providers.dart';
 
 class BreedingPage extends ConsumerStatefulWidget {
   const BreedingPage({super.key});
@@ -14,6 +16,7 @@ class BreedingPage extends ConsumerStatefulWidget {
 }
 
 class _BreedingPageState extends ConsumerState<BreedingPage> {
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   late DateTime _month;
   late DateTime _selectedDay;
   final Map<DateTime, List<_BreedingEvent>> _events = {};
@@ -27,6 +30,8 @@ class _BreedingPageState extends ConsumerState<BreedingPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    key: _scaffoldKey,
+    endDrawer: const Drawer(child: _InseminatedPigsDrawer()),
     appBar: AppBar(
       title: const Text('Insemination calendar'),
       leading: IconButton(
@@ -34,6 +39,13 @@ class _BreedingPageState extends ConsumerState<BreedingPage> {
         icon: const Icon(Icons.menu_rounded),
         onPressed: () => navigationScaffoldKey.currentState?.openDrawer(),
       ),
+      actions: [
+        TextButton.icon(
+          onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          icon: const Icon(Icons.view_list_outlined),
+          label: const Text('View'),
+        ),
+      ],
     ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: _addEvent,
@@ -227,6 +239,140 @@ class _BreedingPageState extends ConsumerState<BreedingPage> {
       _events.putIfAbsent(date, () => []).add(event);
     });
   }
+}
+
+class _InseminatedPigsDrawer extends ConsumerWidget {
+  const _InseminatedPigsDrawer();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pregnancies = ref.watch(pregnancyProvider);
+    final animals = ref.watch(herdProvider);
+    final healthRecords = ref.watch(healthRecordsProvider);
+
+    return SafeArea(
+      child: Column(
+        children: [
+          ListTile(
+            title: Text(
+              'Inseminated pigs',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            trailing: IconButton(
+              tooltip: 'Close',
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: pregnancies.when(
+              data: (pregnancyRecords) => healthRecords.when(
+                data: (records) => animals.when(
+                  data: (herd) {
+                    final latestByPig = <String, _InseminationSummary>{};
+                    void include({
+                      required String pigId,
+                      required DateTime date,
+                      required String status,
+                      String? tag,
+                    }) {
+                      final current = latestByPig[pigId];
+                      if (current == null || date.isAfter(current.date)) {
+                        latestByPig[pigId] = _InseminationSummary(
+                          tag: tag,
+                          date: date,
+                          status: status,
+                        );
+                      }
+                    }
+
+                    for (final record in pregnancyRecords) {
+                      include(
+                        pigId: record.sowId,
+                        tag: record.sowTag,
+                        date: record.matingDate,
+                        status: record.status,
+                      );
+                    }
+                    for (final record in records.where(
+                      (record) =>
+                          record.type == 'lifecycle' &&
+                          record.diagnosis?.trim().toLowerCase() ==
+                              'insemination',
+                    )) {
+                      include(
+                        pigId: record.pigId,
+                        date: record.visitDate,
+                        status: record.status,
+                      );
+                    }
+
+                    final inseminated = latestByPig.entries.toList()
+                      ..sort((a, b) => b.value.date.compareTo(a.value.date));
+                    if (inseminated.isEmpty) {
+                      return const Center(
+                        child: Text('No inseminated pigs recorded yet.'),
+                      );
+                    }
+                    return ListView.builder(
+                      itemCount: inseminated.length,
+                      itemBuilder: (context, index) {
+                        final entry = inseminated[index];
+                        Animal? pig;
+                        for (final animal in herd) {
+                          if (animal.id == entry.key) {
+                            pig = animal;
+                            break;
+                          }
+                        }
+                        final summary = entry.value;
+                        final tag =
+                            pig?.tag ?? summary.tag ?? 'Pig ${entry.key}';
+                        return ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.pets_outlined),
+                          ),
+                          title: Text(tag),
+                          subtitle: Text(
+                            'Inseminated ${summary.date.toString().split(' ')[0]} · ${summary.status}',
+                          ),
+                        );
+                      },
+                    );
+                  },
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (error, _) =>
+                      Center(child: Text('Could not load pigs: $error')),
+                ),
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => Center(
+                  child: Text('Could not load health records: $error'),
+                ),
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Text('Could not load insemination records: $error'),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _InseminationSummary {
+  const _InseminationSummary({
+    required this.date,
+    required this.status,
+    this.tag,
+  });
+
+  final String? tag;
+  final DateTime date;
+  final String status;
 }
 
 class _BreedingOverviewCard extends StatelessWidget {

@@ -33,11 +33,12 @@ void main() {
       'Weaned',
       'Gives birth',
       'Dry off',
-      'Breeding',
+      'Insemination',
       'Pregnant',
       'Aborted',
       'Vaccinated',
       'Deworming',
+      'Hoof cutting',
     ]);
   });
 
@@ -49,10 +50,10 @@ void main() {
     expect(labels, [
       'Treated',
       'Weaned',
-      'Breeding',
       'Castrated',
       'Vaccinated',
       'Deworming',
+      'Hoof cutting',
     ]);
   });
 }
