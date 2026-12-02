@@ -58,7 +58,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<LoginChallengeResponse> register(RegisterRequest request) =>
-      _postForChallenge('/auth/register', request.toJson());
+      _postForChallenge(
+        '/auth/register',
+        request.toJson(),
+        receiveTimeout: ApiConfig.registrationReceiveTimeout,
+      );
 
   @override
   Future<LoginResponse> refresh(String refreshToken) =>
@@ -140,13 +144,14 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   Future<LoginChallengeResponse> _postForChallenge(
     String path,
-    Map<String, dynamic> data,
-  ) async {
+    Map<String, dynamic> data, {
+    Duration receiveTimeout = ApiConfig.authChallengeReceiveTimeout,
+  }) async {
     try {
       final response = await _dio.post<Map<String, dynamic>>(
         path,
         data: data,
-        options: Options(receiveTimeout: ApiConfig.authChallengeReceiveTimeout),
+        options: Options(receiveTimeout: receiveTimeout),
       );
       return LoginChallengeResponse.fromJson(response.data!);
     } on DioException catch (error) {
