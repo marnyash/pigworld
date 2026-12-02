@@ -358,7 +358,7 @@ Future<void> _recordPigAction(
   try {
     await ref.read(healthRecordsProvider.notifier).addRecord({
       'animal_id': int.tryParse(animal.id) ?? animal.id,
-      'type': action.recordType,
+      'type': action.healthRecordType,
       'status': action.label == 'Treated' ? 'recovering' : 'healthy',
       'diagnosis': action.label,
       'visit_date': date.toIso8601String(),
@@ -408,6 +408,7 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
   late DateTime? _birthDate;
   late DateTime? _lastDewormedAt;
   late DateTime? _lastVaccinatedAt;
+  late DateTime _matingDate;
   Uint8List? _imageBytes;
   String? _imageName;
   late String _type;
@@ -441,6 +442,7 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
     _birthDate = animal?.birthDate;
     _lastDewormedAt = animal?.lastDewormedAt;
     _lastVaccinatedAt = animal?.lastVaccinatedAt;
+    _matingDate = DateTime.now();
   }
 
   @override
@@ -536,6 +538,30 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
               imageName: _imageName,
             );
       }
+      if (widget.animal == null) {
+        _createdAnimal = savedAnimal;
+      }
+      if (widget.animal == null &&
+          _sex == 'female' &&
+          _isPregnant &&
+          !_pregnancyRecordCreated) {
+        try {
+          await ref
+              .read(pregnancyProvider.notifier)
+              .create(
+                sowId: savedAnimal.id,
+                matingDate: _matingDate,
+                expectedFarrowingDate: _matingDate.add(
+                  const Duration(days: 114),
+                ),
+                confirmationDate: DateTime.now(),
+                status: 'confirmed',
+              );
+          _pregnancyRecordCreated = true;
+        } catch (error) {
+          throw _PregnancySaveException(error);
+        }
+      }
       if (!mounted) return savedAnimal;
       if (keepOpen) {
         setState(() {
@@ -549,14 +575,21 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
     } catch (error) {
       if (mounted) {
         setState(() => _saving = false);
-        final action = isCreating ? 'add pig' : 'update ${animal!.tag}';
+        final message = switch (error) {
+          _PregnancySaveException(:final cause) =>
+            'Pig saved, but pregnancy dates could not be saved: $cause',
+          _ =>
+            'Could not ${isCreating ? 'add pig' : 'update ${animal!.tag}'}: $error',
+        };
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not $action: $error')));
+        ).showSnackBar(SnackBar(content: Text(message)));
       }
       return null;
     }
   }
+
+  bool _pregnancyRecordCreated = false;
 
   Future<void> _runPigAction(PigProfileAction action) async {
     var target = animal;
@@ -733,6 +766,35 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
                   ? null
                   : (value) => setState(() => _isPregnant = value),
             ),
+          if (_sex == 'female' && _isPregnant && widget.animal == null) ...[
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 16),
+              title: const Text('Insemination date'),
+              subtitle: Text(_dateLabel(_matingDate)),
+              trailing: IconButton(
+                tooltip: 'Set insemination date',
+                onPressed: _saving
+                    ? null
+                    : () => _pickDate(
+                        current: _matingDate,
+                        onSelected: (value) {
+                          if (value != null) {
+                            setState(() => _matingDate = value);
+                          }
+                        },
+                      ),
+                icon: const Icon(Icons.calendar_month_outlined),
+              ),
+            ),
+            ListTile(
+              contentPadding: const EdgeInsets.only(left: 16),
+              title: const Text('Expected farrowing'),
+              subtitle: Text(
+                _dateLabel(_matingDate.add(const Duration(days: 114))),
+              ),
+              leading: const Icon(Icons.event_available_outlined),
+            ),
+          ],
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Age / date of birth'),
@@ -846,6 +908,12 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
       ),
     ),
   );
+}
+
+class _PregnancySaveException implements Exception {
+  const _PregnancySaveException(this.cause);
+
+  final Object cause;
 }
 
 class _AnimalPregnancyReport extends ConsumerWidget {

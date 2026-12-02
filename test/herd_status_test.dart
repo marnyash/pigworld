@@ -200,12 +200,14 @@ void main() {
     WidgetTester tester,
   ) async {
     final api = _FakeHerdApi();
+    final healthNotifier = _TestHealthRecordsNotifier();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           authProvider.overrideWith(_TestAuthNotifier.new),
           herdApiProvider.overrideWithValue(api),
           pregnancyProvider.overrideWith(_TestPregnancyNotifier.new),
+          healthRecordsProvider.overrideWith(() => healthNotifier),
         ],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -239,12 +241,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Hoof Cutting'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
 
     expect(api.createdTags, ['PIG-HEALTH-ACTION']);
+    expect(healthNotifier.createdRecords, hasLength(1));
+    expect(healthNotifier.createdRecords.single['type'], 'lifecycle');
+    expect(healthNotifier.createdRecords.single['diagnosis'], 'Hoof Cutting');
     expect(find.text('Edit PIG-HEALTH-ACTION'), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Pregnancy report'),
       500,
@@ -264,6 +269,96 @@ void main() {
       scrollable: formScrollable.first,
     );
     expect(find.text('Last vaccinated'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('adding a pregnant pig saves its mating and due dates', (
+    WidgetTester tester,
+  ) async {
+    final api = _FakeHerdApi();
+    final pregnancyNotifier = _TestPregnancyNotifier();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(_TestAuthNotifier.new),
+          herdApiProvider.overrideWithValue(api),
+          pregnancyProvider.overrideWith(() => pregnancyNotifier),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HerdPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Pig'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'PIG-PREGNANT');
+
+    final formScrollable = find
+        .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+      find.byType(SwitchListTile),
+      400,
+      scrollable: formScrollable,
+    );
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Insemination date'), findsOneWidget);
+    expect(find.text('Expected farrowing'), findsOneWidget);
+
+    Future<void> chooseToday(String tooltip) async {
+      final dateButton = find.byTooltip(tooltip);
+      await tester.scrollUntilVisible(
+        dateButton,
+        400,
+        scrollable: formScrollable,
+      );
+      await tester.ensureVisible(dateButton);
+      await tester.pumpAndSettle();
+      await tester.tap(dateButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await chooseToday('Set insemination date');
+    await chooseToday('Set birth date');
+    await chooseToday('Set last dewormed date');
+    await chooseToday('Set last vaccinated date');
+
+    await tester.tap(find.text('Add pig').last);
+    await tester.pumpAndSettle();
+
+    expect(api.createdTags, ['PIG-PREGNANT']);
+    final today = DateTime.now();
+    expect(
+      api.createdAnimal?.birthDate,
+      DateTime(today.year, today.month, today.day),
+    );
+    expect(
+      api.createdAnimal?.lastDewormedAt,
+      DateTime(today.year, today.month, today.day),
+    );
+    expect(
+      api.createdAnimal?.lastVaccinatedAt,
+      DateTime(today.year, today.month, today.day),
+    );
+    expect(pregnancyNotifier.createdMatingDates, hasLength(1));
+    expect(
+      pregnancyNotifier.createdMatingDates.single,
+      DateTime(today.year, today.month, today.day),
+    );
+    expect(pregnancyNotifier.createdStatuses, ['confirmed']);
+    expect(
+      pregnancyNotifier.createdExpectedFarrowingDates.single,
+      pregnancyNotifier.createdMatingDates.single.add(
+        const Duration(days: 114),
+      ),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -325,18 +420,46 @@ class _TestHealthRecordsNotifier extends HealthRecordsNotifier {
   _TestHealthRecordsNotifier([this.records = const []]);
 
   final List<HealthRecord> records;
+  final createdRecords = <Map<String, dynamic>>[];
 
   @override
   Future<List<HealthRecord>> build() async => records;
+
+  @override
+  Future<void> addRecord(Map<String, dynamic> data) async {
+    createdRecords.add(data);
+  }
 }
 
 class _TestPregnancyNotifier extends PregnancyNotifier {
   _TestPregnancyNotifier([this.pregnancies = const []]);
 
   final List<Pregnancy> pregnancies;
+  final createdMatingDates = <DateTime>[];
+  final createdExpectedFarrowingDates = <DateTime>[];
+  final createdStatuses = <String>[];
 
   @override
   Future<List<Pregnancy>> build() async => pregnancies;
+
+  @override
+  Future<void> create({
+    required String sowId,
+    required DateTime matingDate,
+    String? boarId,
+    String? semenUsed,
+    DateTime? confirmationDate,
+    DateTime? expectedFarrowingDate,
+    String status = 'suspected',
+    int? expectedLitterSize,
+    String? notes,
+  }) async {
+    createdMatingDates.add(matingDate);
+    if (expectedFarrowingDate != null) {
+      createdExpectedFarrowingDates.add(expectedFarrowingDate);
+    }
+    createdStatuses.add(status);
+  }
 }
 
 HealthRecord _healthRecord({
@@ -373,6 +496,7 @@ class _FakeHerdApi extends HerdApi {
   _FakeHerdApi() : super(Dio());
 
   final createdTags = <String>[];
+  Animal? createdAnimal;
 
   @override
   Future<List<Animal>> fetchAnimals(String farmId) async => [];
@@ -395,7 +519,7 @@ class _FakeHerdApi extends HerdApi {
     String? imageName,
   }) async {
     createdTags.add(tag);
-    return Animal(
+    createdAnimal = Animal(
       id: 'animal-1',
       tag: tag,
       type: type,
@@ -409,5 +533,6 @@ class _FakeHerdApi extends HerdApi {
       lastVaccinatedAt: lastVaccinatedAt,
       notes: notes,
     );
+    return createdAnimal!;
   }
 }
