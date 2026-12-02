@@ -411,9 +411,10 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
   Uint8List? _imageBytes;
   String? _imageName;
   late String _type;
+  Animal? _createdAnimal;
   bool _saving = false;
 
-  Animal? get animal => widget.animal;
+  Animal? get animal => _createdAnimal ?? widget.animal;
   bool get isCreating => animal == null;
 
   @override
@@ -494,12 +495,13 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
     if (picked != null && mounted) onSelected(picked);
   }
 
-  Future<void> _save() async {
-    if (_saving || !(_formKey.currentState?.validate() ?? false)) return;
+  Future<Animal?> _save({bool keepOpen = false}) async {
+    if (_saving || !(_formKey.currentState?.validate() ?? false)) return null;
     setState(() => _saving = true);
     try {
+      late final Animal savedAnimal;
       if (isCreating) {
-        await ref
+        savedAnimal = await ref
             .read(herdProvider.notifier)
             .createAnimal(
               tag: _tagController.text.trim(),
@@ -517,7 +519,7 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
               imageName: _imageName,
             );
       } else {
-        await ref
+        savedAnimal = await ref
             .read(herdProvider.notifier)
             .updateAnimal(
               animalId: animal!.id,
@@ -534,8 +536,16 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
               imageName: _imageName,
             );
       }
-      if (!mounted) return;
-      Navigator.of(context).pop();
+      if (!mounted) return savedAnimal;
+      if (keepOpen) {
+        setState(() {
+          _createdAnimal = savedAnimal;
+          _saving = false;
+        });
+      } else {
+        Navigator.of(context).pop(savedAnimal);
+      }
+      return savedAnimal;
     } catch (error) {
       if (mounted) {
         setState(() => _saving = false);
@@ -544,7 +554,26 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
           context,
         ).showSnackBar(SnackBar(content: Text('Could not $action: $error')));
       }
+      return null;
     }
+  }
+
+  Future<void> _runPigAction(PigProfileAction action) async {
+    var target = animal;
+    if (target == null) {
+      target = await _save(keepOpen: true);
+      if (target == null || !mounted) return;
+    }
+
+    if (action.label == 'Insemination') {
+      if (isCreating) {
+        target = await _save(keepOpen: true);
+        if (target == null || !mounted) return;
+      }
+      if (mounted) context.go(AppRoutes.pregnancy);
+      return;
+    }
+    await _recordPigAction(context, ref, target, action);
   }
 
   String _dateLabel(DateTime? value) {
@@ -719,35 +748,25 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
               icon: const Icon(Icons.calendar_month_outlined),
             ),
           ),
-          if (!isCreating) ...[
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Text('Health Status', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Text(
-              'Tap a status to choose a date.',
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppDimensions.spacingSmall),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final action in pigProfileActionsForSex(_sex))
-                  OutlinedButton(
-                    onPressed: _saving
-                        ? null
-                        : () {
-                            if (action.label == 'Insemination') {
-                              context.go(AppRoutes.pregnancy);
-                              return;
-                            }
-                            _recordPigAction(context, ref, animal!, action);
-                          },
-                    child: Text(action.label),
-                  ),
-              ],
-            ),
-          ],
+          const SizedBox(height: AppDimensions.spacingSmall),
+          Text('Health Status', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: AppDimensions.spacingSmall),
+          Text(
+            'Tap a status to choose a date.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppDimensions.spacingSmall),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final action in pigProfileActionsForSex(_sex))
+                OutlinedButton(
+                  onPressed: _saving ? null : () => _runPigAction(action),
+                  child: Text(action.label),
+                ),
+            ],
+          ),
           const Divider(),
           const SizedBox(height: AppDimensions.spacingMedium),
           ListTile(
@@ -807,9 +826,9 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
                 ? 'Notes must be 2,000 characters or less.'
                 : null,
           ),
-          if (!isCreating && _sex == 'female') ...[
+          if (_sex == 'female') ...[
             const SizedBox(height: AppDimensions.spacingLarge),
-            _AnimalPregnancyReport(animalId: animal!.id),
+            _AnimalPregnancyReport(animalId: animal?.id),
           ],
         ],
       ),
@@ -832,10 +851,28 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
 class _AnimalPregnancyReport extends ConsumerWidget {
   const _AnimalPregnancyReport({required this.animalId});
 
-  final String animalId;
+  final String? animalId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (animalId == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(AppDimensions.spacingMedium),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Pregnancy report'),
+              SizedBox(height: 8),
+              Text(
+                'Pregnancy history will be available after adding this pig.',
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final pregnancies = ref.watch(pregnancyProvider);
     return Card(
       child: Padding(
@@ -1159,7 +1196,7 @@ class _AnimalCard extends StatelessWidget {
     final photoTag = 'animal-photo-${animal.id}';
     final photo = !hasPhoto
         ? const ColoredBox(
-          color: AppColors.primaryContainer,
+            color: AppColors.primaryContainer,
             child: Center(
               child: Icon(
                 Icons.pets_outlined,

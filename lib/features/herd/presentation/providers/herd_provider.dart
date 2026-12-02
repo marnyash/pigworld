@@ -44,7 +44,7 @@ class HerdNotifier extends AsyncNotifier<List<Animal>> {
     await future;
   }
 
-  Future<void> createAnimal({
+  Future<Animal> createAnimal({
     required String tag,
     required String type,
     required String sex,
@@ -81,9 +81,10 @@ class HerdNotifier extends AsyncNotifier<List<Animal>> {
         );
     final animals = state.valueOrNull ?? const <Animal>[];
     state = AsyncData([animal, ...animals]);
+    return animal;
   }
 
-  Future<void> updateAnimal({
+  Future<Animal> updateAnimal({
     required String animalId,
     String? tag,
     String? status,
@@ -128,6 +129,7 @@ class HerdNotifier extends AsyncNotifier<List<Animal>> {
       animals[animalIndex] = updatedAnimal;
     }
     state = AsyncData(animals);
+    return updatedAnimal;
   }
 
   Future<void> archiveAnimal(String animalId) async {

@@ -41,7 +41,7 @@ class _PregnancyPageState extends ConsumerState<PregnancyPage>
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Inseminated pigs'),
+            Tab(text: 'Pig status'),
             Tab(text: 'Pregnancy records'),
           ],
         ),
@@ -62,22 +62,20 @@ class _PregnancyPageState extends ConsumerState<PregnancyPage>
             controller: _tabController,
             children: [
               herd.when(
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (error, _) => _ErrorState(
                   message: 'Could not load pigs: $error',
                   onRetry: () => ref.invalidate(herdProvider),
                 ),
-                data: (animals) => RefreshIndicator(
-                  onRefresh: () async => ref.refresh(pregnancyProvider.future),
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                    children: [
-                      const Text('Pigs marked pregnant in Herd'),
-                      const SizedBox(height: 12),
-                      _InseminatedPigGrid(items: items, animals: animals),
-                    ],
-                  ),
+                data: (animals) => _PigStatusBrowser(
+                  items: items,
+                  animals: animals,
+                  onRefresh: () async {
+                    await Future.wait([
+                      ref.refresh(pregnancyProvider.future),
+                      ref.refresh(herdProvider.future),
+                    ]);
+                  },
                 ),
               ),
               RefreshIndicator(
@@ -274,6 +272,140 @@ class _PregnancyPageState extends ConsumerState<PregnancyPage>
   }
 }
 
+enum _PigStatusView { pregnant, inseminated, both }
+
+class _PigStatusBrowser extends StatefulWidget {
+  const _PigStatusBrowser({
+    required this.items,
+    required this.animals,
+    required this.onRefresh,
+  });
+
+  final List<Pregnancy> items;
+  final List<Animal> animals;
+  final Future<void> Function() onRefresh;
+
+  @override
+  State<_PigStatusBrowser> createState() => _PigStatusBrowserState();
+}
+
+class _PigStatusBrowserState extends State<_PigStatusBrowser> {
+  late final PageController _pageController;
+  _PigStatusView _selectedView = _PigStatusView.pregnant;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activePregnancies = widget.items
+        .where((item) => item.status != 'farrowed' && item.status != 'aborted')
+        .toList();
+    final inseminatedIds = activePregnancies.map((item) => item.sowId).toSet();
+    final pregnantIds = widget.animals
+        .where((animal) => animal.isPregnant)
+        .map((animal) => animal.id)
+        .toSet();
+    final counts = <_PigStatusView, int>{
+      _PigStatusView.pregnant: pregnantIds.length,
+      _PigStatusView.inseminated: inseminatedIds
+          .intersection(widget.animals.map((animal) => animal.id).toSet())
+          .length,
+      _PigStatusView.both: pregnantIds.intersection(inseminatedIds).length,
+    };
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: SegmentedButton<_PigStatusView>(
+            segments: [
+              for (final view in _PigStatusView.values)
+                ButtonSegment(
+                  value: view,
+                  label: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _viewLabel(view),
+                        key: ValueKey('pig-status-label-${view.name}'),
+                      ),
+                      Text(
+                        '${counts[view]}',
+                        key: ValueKey('pig-status-count-${view.name}'),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                  tooltip: '${counts[view]} pigs',
+                ),
+            ],
+            selected: {_selectedView},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) {
+              final view = selection.first;
+              setState(() => _selectedView = view);
+              _pageController.animateToPage(
+                view.index,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+              );
+            },
+          ),
+        ),
+        Expanded(
+          child: PageView(
+            key: const ValueKey('insemination-pig-status-pages'),
+            controller: _pageController,
+            onPageChanged: (index) =>
+                setState(() => _selectedView = _PigStatusView.values[index]),
+            children: [
+              for (final view in _PigStatusView.values)
+                RefreshIndicator(
+                  onRefresh: widget.onRefresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                    children: [
+                      Text(_viewDescription(view)),
+                      const SizedBox(height: 12),
+                      _InseminatedPigGrid(
+                        items: activePregnancies,
+                        animals: widget.animals,
+                        filter: view,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _viewLabel(_PigStatusView view) => switch (view) {
+  _PigStatusView.pregnant => 'Pregnant',
+  _PigStatusView.inseminated => 'Inseminated',
+  _PigStatusView.both => 'Both',
+};
+
+String _viewDescription(_PigStatusView view) => switch (view) {
+  _PigStatusView.pregnant => 'Pigs marked pregnant in Herd',
+  _PigStatusView.inseminated => 'Pigs with an active insemination record',
+  _PigStatusView.both => 'Pigs marked pregnant with an active insemination',
+};
+
 class _Summary extends StatelessWidget {
   const _Summary({required this.items});
   final List<Pregnancy> items;
@@ -310,25 +442,38 @@ class _Summary extends StatelessWidget {
 }
 
 class _InseminatedPigGrid extends StatelessWidget {
-  const _InseminatedPigGrid({required this.items, required this.animals});
+  const _InseminatedPigGrid({
+    required this.items,
+    required this.animals,
+    required this.filter,
+  });
 
   final List<Pregnancy> items;
   final List<Animal> animals;
+  final _PigStatusView filter;
 
   @override
   Widget build(BuildContext context) {
-    final pregnantAnimals = animals.where((animal) => animal.isPregnant).toList();
-    if (pregnantAnimals.isEmpty) {
+    final inseminatedIds = items.map((item) => item.sowId).toSet();
+    final matchingAnimals = animals.where((animal) {
+      final isInseminated = inseminatedIds.contains(animal.id);
+      return switch (filter) {
+        _PigStatusView.pregnant => animal.isPregnant,
+        _PigStatusView.inseminated => isInseminated,
+        _PigStatusView.both => animal.isPregnant && isInseminated,
+      };
+    }).toList();
+    if (matchingAnimals.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
-        child: Center(child: Text('No pigs are marked pregnant yet.')),
+        child: Center(child: Text('No pigs match this view yet.')),
       );
     }
 
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      itemCount: pregnantAnimals.length,
+      itemCount: matchingAnimals.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         crossAxisSpacing: 12,
@@ -336,7 +481,7 @@ class _InseminatedPigGrid extends StatelessWidget {
         mainAxisExtent: 210,
       ),
       itemBuilder: (context, index) {
-        final animal = pregnantAnimals[index];
+        final animal = matchingAnimals[index];
         final pregnancy = items
             .where((item) => item.sowId == animal.id)
             .firstOrNull;
@@ -392,10 +537,7 @@ void _showInseminatedPigDetails(
                         value: '${pregnancy.expectedLitterSize}',
                       ),
                     if (pregnancy.notes?.trim().isNotEmpty == true)
-                      PigProfileValue(
-                        label: 'Notes',
-                        value: pregnancy.notes!,
-                      ),
+                      PigProfileValue(label: 'Notes', value: pregnancy.notes!),
                   ],
                 ),
               ],
@@ -419,7 +561,7 @@ class _InseminatedPigCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor = pregnancy?.isOverdue == true
         ? AppColors.danger
-      : pregnancy?.isDueSoon == true
+        : pregnancy?.isDueSoon == true
         ? AppColors.warmGold
         : AppColors.primaryGreen;
 
@@ -437,12 +579,16 @@ class _InseminatedPigCard extends StatelessWidget {
                   CircleAvatar(
                     radius: 18,
                     backgroundColor: statusColor.withValues(alpha: .14),
-                    child: Icon(Icons.favorite_outline, color: statusColor, size: 20),
+                    child: Icon(
+                      Icons.favorite_outline,
+                      color: statusColor,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                        animal.name?.trim().isNotEmpty == true
+                      animal.name?.trim().isNotEmpty == true
                           ? animal.name!
                           : animal.tag,
                       maxLines: 1,
@@ -453,11 +599,15 @@ class _InseminatedPigCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Text('Pig ID: ${animal.id}', style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                'Pig ID: ${animal.id}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
               const SizedBox(height: 6),
               Text('Type: ${animal.type.isEmpty ? 'Pig' : animal.type}'),
               Text('Sex: ${animal.sex.isEmpty ? 'Unknown' : animal.sex}'),
-              if (animal.weightKg != null) Text('Weight: ${animal.weightKg} kg'),
+              if (animal.weightKg != null)
+                Text('Weight: ${animal.weightKg} kg'),
               if (pregnancy != null)
                 Text('Days pregnant: ${pregnancy!.daysPregnant}')
               else
@@ -470,7 +620,9 @@ class _InseminatedPigCard extends StatelessWidget {
                 ),
                 Text(
                   _statusLabel(pregnancy!.status),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: statusColor),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: statusColor),
                 ),
               ],
             ],

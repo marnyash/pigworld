@@ -84,7 +84,6 @@ void main() {
       visitDate: DateTime(2025, 3, 1),
       diagnosis: 'Previously treated and pregnant',
     );
-
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -194,6 +193,77 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.createdTags, ['PIG-NEW']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('add pig exposes edit health actions after saving the pig', (
+    WidgetTester tester,
+  ) async {
+    final api = _FakeHerdApi();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(_TestAuthNotifier.new),
+          herdApiProvider.overrideWithValue(api),
+          pregnancyProvider.overrideWith(_TestPregnancyNotifier.new),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HerdPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Pig'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add pig details'), findsOneWidget);
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'PIG-HEALTH-ACTION',
+    );
+    final formScrollable = find.descendant(
+      of: find.byType(Form),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Health Status'),
+      500,
+      scrollable: formScrollable.first,
+    );
+    expect(find.text('Health Status'), findsOneWidget);
+    expect(find.text('Treated'), findsOneWidget);
+    expect(find.text('Deworming'), findsOneWidget);
+    await tester.ensureVisible(find.text('Hoof Cutting'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoof Cutting'));
+    await tester.pumpAndSettle();
+
+    expect(api.createdTags, ['PIG-HEALTH-ACTION']);
+    expect(find.text('Edit PIG-HEALTH-ACTION'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Pregnancy report'),
+      500,
+      scrollable: formScrollable.first,
+    );
+    expect(find.text('Pregnancy report'), findsOneWidget);
+    expect(find.text('No pregnancy records for this pig yet.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Last dewormed'),
+      500,
+      scrollable: formScrollable.first,
+    );
+    expect(find.text('Last dewormed'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Last vaccinated'),
+      500,
+      scrollable: formScrollable.first,
+    );
+    expect(find.text('Last vaccinated'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
