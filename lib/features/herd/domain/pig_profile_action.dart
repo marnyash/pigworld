@@ -12,7 +12,7 @@ class PigProfileAction {
   final bool maleOnly;
 
   String get healthRecordType =>
-      recordType == 'health' ? 'lifecycle' : recordType;
+      recordType == 'health' ? 'treatment' : recordType;
 }
 
 const pigProfileActions = [

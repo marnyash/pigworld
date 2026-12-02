@@ -246,7 +246,7 @@ void main() {
 
     expect(api.createdTags, ['PIG-HEALTH-ACTION']);
     expect(healthNotifier.createdRecords, hasLength(1));
-    expect(healthNotifier.createdRecords.single['type'], 'lifecycle');
+    expect(healthNotifier.createdRecords.single['type'], 'treatment');
     expect(healthNotifier.createdRecords.single['diagnosis'], 'Hoof Cutting');
     expect(find.text('Edit PIG-HEALTH-ACTION'), findsOneWidget);
 
@@ -269,6 +269,61 @@ void main() {
       scrollable: formScrollable.first,
     );
     expect(find.text('Last vaccinated'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pregnant health action saves a pregnancy record, not health data', (
+    WidgetTester tester,
+  ) async {
+    final api = _FakeHerdApi();
+    final pregnancyNotifier = _TestPregnancyNotifier();
+    final healthNotifier = _TestHealthRecordsNotifier();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authProvider.overrideWith(_TestAuthNotifier.new),
+          herdApiProvider.overrideWithValue(api),
+          pregnancyProvider.overrideWith(() => pregnancyNotifier),
+          healthRecordsProvider.overrideWith(() => healthNotifier),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: HerdPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Pig'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'PIG-PREGNANT-ACTION',
+    );
+
+    final formScrollable = find
+        .descendant(of: find.byType(Form), matching: find.byType(Scrollable))
+        .first;
+    final pregnantAction = find.widgetWithText(OutlinedButton, 'Pregnant');
+    await tester.scrollUntilVisible(
+      pregnantAction,
+      500,
+      scrollable: formScrollable,
+    );
+    await tester.tap(pregnantAction);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    expect(api.createdAnimal?.isPregnant, isTrue);
+    expect(pregnancyNotifier.createdMatingDates, [todayDate]);
+    expect(
+      pregnancyNotifier.createdExpectedFarrowingDates,
+      [todayDate.add(const Duration(days: 114))],
+    );
+    expect(healthNotifier.createdRecords, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

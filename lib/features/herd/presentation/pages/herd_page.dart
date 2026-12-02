@@ -592,6 +592,11 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
   bool _pregnancyRecordCreated = false;
 
   Future<void> _runPigAction(PigProfileAction action) async {
+    if (action.label == 'Pregnant') {
+      await _recordPregnancyAction();
+      return;
+    }
+
     var target = animal;
     if (target == null) {
       target = await _save(keepOpen: true);
@@ -607,6 +612,57 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
       return;
     }
     await _recordPigAction(context, ref, target, action);
+  }
+
+  Future<void> _recordPregnancyAction() async {
+    final now = DateTime.now();
+    final matingDate = await showDatePicker(
+      context: context,
+      firstDate: DateTime(1990),
+      lastDate: now,
+      initialDate: _matingDate,
+    );
+    if (matingDate == null || !mounted) return;
+
+    setState(() {
+      _isPregnant = true;
+      _matingDate = matingDate;
+    });
+
+    if (animal == null) {
+      final savedAnimal = await _save(keepOpen: true);
+      if (savedAnimal == null || !mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Pregnancy dates saved for ${savedAnimal.tag}.')),
+      );
+      return;
+    }
+
+    try {
+      await ref
+          .read(pregnancyProvider.notifier)
+          .create(
+            sowId: animal!.id,
+            matingDate: matingDate,
+            expectedFarrowingDate: matingDate.add(const Duration(days: 114)),
+            confirmationDate: now,
+            status: 'confirmed',
+          );
+      await ref
+          .read(herdProvider.notifier)
+          .updateAnimal(animalId: animal!.id, isPregnant: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Pregnancy dates saved for ${animal!.tag}.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save pregnancy dates: $error')),
+        );
+      }
+    }
   }
 
   String _dateLabel(DateTime? value) {
