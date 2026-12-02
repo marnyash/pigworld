@@ -2,7 +2,8 @@ class HealthRecord {
   final String id;
   final String farmId;
   final String pigId;
-  final String type; // 'vaccination', 'treatment', 'deworming', 'mortality'
+  final String
+  type; // 'vaccination', 'treatment', 'deworming', 'mortality', or 'lifecycle'
   final String status; // 'healthy', 'recovering', 'critical', 'deceased'
   final List<String> symptoms;
   final String? diagnosis;
