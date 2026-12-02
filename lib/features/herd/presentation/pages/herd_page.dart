@@ -11,7 +11,9 @@ import '../../../../shared/components/bottom_navigation.dart';
 import '../../../../shared/widgets/pig_world_icon.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../breeding/presentation/providers/pregnancy_provider.dart';
+import '../../../health/presentation/providers/health_providers.dart';
 import '../../domain/entities/animal.dart';
+import '../../domain/pig_profile_action.dart';
 import '../providers/herd_provider.dart';
 
 class HerdPage extends ConsumerWidget {
@@ -99,10 +101,7 @@ class HerdPage extends ConsumerWidget {
           return StatefulBuilder(
             builder: (context, setLocalState) {
               final filteredAnimals = animals.where((animal) {
-                final matchesSearch =
-                    '${animal.tag} ${animal.type} ${animal.sex} ${animal.notes ?? ''}'
-                        .toLowerCase()
-                        .contains(searchQuery.toLowerCase());
+                final matchesSearch = animal.matchesSearch(searchQuery);
                 return matchesSearch &&
                     (statusFilter == 'all' || animal.status == statusFilter);
               }).toList();
@@ -110,9 +109,16 @@ class HerdPage extends ConsumerWidget {
                   .map((animal) => animal.tag.toUpperCase())
                   .toSet();
               final remainingMothers =
-                  ((registeredFarm?.motherPigCount ?? 0) -
+                  ((registeredFarm?.effectiveFemalePigCount ?? 0) -
                           animals
                               .where((animal) => animal.type == 'sow')
+                              .length)
+                      .clamp(0, registeredHerdCount)
+                      .toInt();
+              final remainingBoars =
+                  ((registeredFarm?.malePigCount ?? 0) -
+                          animals
+                              .where((animal) => animal.type == 'boar')
                               .length)
                       .clamp(0, registeredHerdCount)
                       .toInt();
@@ -127,6 +133,12 @@ class HerdPage extends ConsumerWidget {
                 for (var index = 0; index < remainingMothers; index++)
                   _RegistrationSlot(
                     type: 'sow',
+                    number: index + 1,
+                    suggestedTag: _nextPigTag(animals, reservedTags),
+                  ),
+                for (var index = 0; index < remainingBoars; index++)
+                  _RegistrationSlot(
+                    type: 'boar',
                     number: index + 1,
                     suggestedTag: _nextPigTag(animals, reservedTags),
                   ),
@@ -324,6 +336,44 @@ class HerdPage extends ConsumerWidget {
         builder: (_) => _EditAnimalPage(animal: animal),
       ),
     );
+  }
+}
+
+Future<void> _recordPigAction(
+  BuildContext context,
+  WidgetRef ref,
+  Animal animal,
+  PigProfileAction action,
+) async {
+  final now = DateTime.now();
+  final date = await showDatePicker(
+    context: context,
+    firstDate: DateTime(1990),
+    lastDate: now,
+    initialDate: now,
+  );
+  if (date == null || !context.mounted) return;
+  try {
+    await ref.read(healthRecordsProvider.notifier).addRecord({
+      'animal_id': int.tryParse(animal.id) ?? animal.id,
+      'type': action.recordType,
+      'status': action.label == 'Treated' ? 'recovering' : 'healthy',
+      'diagnosis': action.label,
+      'visit_date': date.toIso8601String(),
+    });
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${action.label} date saved for ${animal.tag}.'),
+        ),
+      );
+    }
+  } catch (error) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save ${action.label} date: $error')),
+      );
+    }
   }
 }
 
@@ -669,6 +719,28 @@ class _EditAnimalPageState extends ConsumerState<_EditAnimalPage> {
           ),
           const Divider(),
           Text('Health status', style: Theme.of(context).textTheme.titleMedium),
+          if (!isCreating) ...[
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Text(
+              'Record an event date',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: AppDimensions.spacingSmall),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final action in pigProfileActionsForSex(_sex))
+                  OutlinedButton(
+                    onPressed: _saving
+                        ? null
+                        : () => _recordPigAction(context, ref, animal!, action),
+                    child: Text(action.label),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AppDimensions.spacingMedium),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Last dewormed'),

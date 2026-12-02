@@ -29,6 +29,25 @@ class Animal {
   final String? notes;
   final String? imageUrl;
 
+  bool matchesSearch(String query) {
+    final normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.isEmpty) return true;
+    final searchable = [
+      tag,
+      name ?? '',
+      type,
+      sex,
+      status,
+      notes ?? '',
+      weightKg?.toString() ?? '',
+      birthDate?.toIso8601String() ?? '',
+      lastDewormedAt?.toIso8601String() ?? '',
+      lastVaccinatedAt?.toIso8601String() ?? '',
+      if (isPregnant) 'pregnant',
+    ].join(' ').toLowerCase();
+    return searchable.contains(normalizedQuery);
+  }
+
   factory Animal.fromJson(Map<String, dynamic> json) => Animal(
     id: '${json['id']}',
     tag: '${json['tag'] ?? ''}',

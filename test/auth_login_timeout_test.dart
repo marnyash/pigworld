@@ -72,35 +72,38 @@ void main() {
         password: 'test-password',
       ),
     );
-
     expect(result.challengeId, 'test-challenge');
     expect(adapter.receiveTimeout, ApiConfig.authChallengeReceiveTimeout);
     dio.close(force: true);
   });
 
-  test('registration allows extra time to create the account', () async {
-    final adapter = _RecordingAdapter();
-    final dio = Dio(
-      BaseOptions(
-        baseUrl: 'https://api.example.test/api/v1',
-        receiveTimeout: ApiConfig.receiveTimeout,
-      ),
-    )..httpClientAdapter = adapter;
+  test(
+    'registration allows time for the server to send the OTP email',
+    () async {
+      final adapter = _RecordingAdapter();
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://api.example.test/api/v1',
+          receiveTimeout: ApiConfig.receiveTimeout,
+        ),
+      )..httpClientAdapter = adapter;
 
-    final result = await AuthRemoteDataSourceImpl(dio).register(
-      const RegisterRequest(
-        name: 'Owner',
-        email: 'owner@example.test',
-        phone: '+15551234567',
-        password: 'test-password',
-        role: UserRole.farmOwner,
-        farmName: 'Test Farm',
-      ),
-    );
-    expect(result.challengeId, 'test-challenge');
-    expect(adapter.receiveTimeout, ApiConfig.registrationReceiveTimeout);
-    dio.close(force: true);
-  });
+      final result = await AuthRemoteDataSourceImpl(dio).register(
+        const RegisterRequest(
+          name: 'Owner',
+          email: 'owner@example.test',
+          phone: '+15551234567',
+          password: 'test-password',
+          role: UserRole.farmOwner,
+          farmName: 'Test Farm',
+        ),
+      );
+
+      expect(result.challengeId, 'test-challenge');
+      expect(adapter.receiveTimeout, ApiConfig.registrationReceiveTimeout);
+      dio.close(force: true);
+    },
+  );
 }
 
 class _RecordingAdapter implements HttpClientAdapter {

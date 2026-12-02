@@ -9,6 +9,8 @@ class FarmModel extends Farm {
     super.longitude,
     super.inviteCode,
     super.motherPigCount,
+    super.malePigCount,
+    super.femalePigCount,
     super.registeredPigletCount,
     super.pregnantPigCount,
     super.subscriptionPlan,
@@ -30,6 +32,8 @@ class FarmModel extends Farm {
       longitude: (json['longitude'] as num?)?.toDouble(),
       inviteCode: json['invite_code'] as String?,
       motherPigCount: (json['mother_pig_count'] as num?)?.toInt() ?? 0,
+      malePigCount: (json['male_pig_count'] as num?)?.toInt() ?? 0,
+      femalePigCount: (json['female_pig_count'] as num?)?.toInt() ?? 0,
       registeredPigletCount: registeredPigletCount,
       pregnantPigCount: (json['pregnant_pig_count'] as num?)?.toInt() ?? 0,
       subscriptionPlan: _subscriptionPlanCode(
@@ -61,6 +65,8 @@ class FarmModel extends Farm {
     'longitude': longitude,
     'invite_code': inviteCode,
     'mother_pig_count': motherPigCount,
+    'male_pig_count': malePigCount,
+    'female_pig_count': femalePigCount,
     'piglet_groups': [
       if (registeredPigletCount > 0) {'count': registeredPigletCount},
     ],
