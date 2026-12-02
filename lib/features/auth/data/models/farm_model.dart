@@ -9,6 +9,8 @@ class FarmModel extends Farm {
     super.longitude,
     super.inviteCode,
     super.motherPigCount,
+    super.malePigCount,
+    super.femalePigCount,
     super.registeredPigletCount,
     super.pregnantPigCount,
     super.subscriptionPlan,
@@ -30,10 +32,29 @@ class FarmModel extends Farm {
       longitude: (json['longitude'] as num?)?.toDouble(),
       inviteCode: json['invite_code'] as String?,
       motherPigCount: (json['mother_pig_count'] as num?)?.toInt() ?? 0,
+      malePigCount: (json['male_pig_count'] as num?)?.toInt() ?? 0,
+      femalePigCount: (json['female_pig_count'] as num?)?.toInt() ?? 0,
       registeredPigletCount: registeredPigletCount,
       pregnantPigCount: (json['pregnant_pig_count'] as num?)?.toInt() ?? 0,
-      subscriptionPlan: json['subscription_plan'] as String?,
+      subscriptionPlan: _subscriptionPlanCode(
+        json['subscription_plan'] ?? json['subscription'],
+      ),
     );
+  }
+
+  static String? _subscriptionPlanCode(Object? value) {
+    if (value is String) return value;
+    if (value is! Map) return null;
+
+    final plan = value['plan'];
+    if (plan is String) return plan;
+    if (plan is Map) {
+      final code = plan['code'] ?? plan['plan_code'];
+      if (code != null) return code.toString();
+    }
+
+    final code = value['code'] ?? value['plan_code'];
+    return code?.toString();
   }
 
   Map<String, dynamic> toJson() => {
@@ -44,6 +65,8 @@ class FarmModel extends Farm {
     'longitude': longitude,
     'invite_code': inviteCode,
     'mother_pig_count': motherPigCount,
+    'male_pig_count': malePigCount,
+    'female_pig_count': femalePigCount,
     'piglet_groups': [
       if (registeredPigletCount > 0) {'count': registeredPigletCount},
     ],

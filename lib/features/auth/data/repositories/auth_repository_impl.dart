@@ -84,6 +84,8 @@ class AuthRepositoryImpl implements AuthRepository {
     String? farmName,
     String? inviteCode,
     int motherPigCount = 0,
+    int malePigCount = 0,
+    int femalePigCount = 0,
     List<Map<String, dynamic>> pigletGroups = const [],
     int? pregnantPigCount,
   }) async {
@@ -97,6 +99,8 @@ class AuthRepositoryImpl implements AuthRepository {
         farmName: farmName,
         inviteCode: inviteCode,
         motherPigCount: motherPigCount,
+        malePigCount: malePigCount,
+        femalePigCount: femalePigCount,
         pigletGroups: pigletGroups,
         pregnantPigCount: pregnantPigCount,
       ),
