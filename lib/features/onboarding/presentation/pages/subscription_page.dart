@@ -16,6 +16,7 @@ class SubscriptionPage extends ConsumerStatefulWidget {
 
 class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   String? _plan;
+  String? _plansError;
   List<Map<String, dynamic>> _plans = [];
   bool _loadingPlans = true;
 
@@ -30,6 +31,12 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   }
 
   Future<void> _loadPlans() async {
+    if (mounted) {
+      setState(() {
+        _loadingPlans = true;
+        _plansError = null;
+      });
+    }
     try {
       final response = await ref.read(dioProvider).get('/subscription-plans');
       final plans = List<Map<String, dynamic>>.from(
@@ -57,10 +64,10 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
       }
     } on DioException catch (error) {
       if (mounted) {
-        setState(() => _loadingPlans = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not load subscriptions: $error')),
-        );
+        setState(() {
+          _loadingPlans = false;
+          _plansError = 'Could not load subscriptions: $error';
+        });
       }
     }
   }
@@ -77,36 +84,63 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Subscription')),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(
-          'Your subscription',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'This is selected automatically for your farm based on the number of mother pigs in your CRM data.',
-        ),
-        const SizedBox(height: 24),
-        if (_loadingPlans)
-          const Center(child: CircularProgressIndicator())
-        else if (_selectedPlan == null)
-          Card(
-            color: AppColors.surface,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text('No subscription matches your farm size yet.'),
-            ),
-          )
-        else
-          _SubscriptionPlanCard(plan: _selectedPlan!),
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _loadingPlans || _selectedPlan == null ? null : _continue,
-          child: const Text('Proceed'),
-        ),
-      ],
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text(
+            'Your subscription',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'This is selected automatically for your farm based on the number of mother pigs in your farm records.',
+          ),
+          const SizedBox(height: 24),
+          if (_loadingPlans)
+            const Center(child: CircularProgressIndicator())
+          else if (_plansError != null)
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _plansError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: _loadPlans,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else if (_selectedPlan == null)
+            Card(
+              color: AppColors.surface,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Text('No subscription matches your farm size yet.'),
+              ),
+            )
+          else
+            _SubscriptionPlanCard(plan: _selectedPlan!),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _loadingPlans || _selectedPlan == null
+                ? null
+                : _continue,
+            child: const Text('Proceed'),
+          ),
+        ],
+      ),
     ),
   );
 }
@@ -154,6 +188,8 @@ class _SubscriptionPlanCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: accentColor,
                     fontWeight: FontWeight.w700,
@@ -165,17 +201,21 @@ class _SubscriptionPlanCard extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             '$amount $currency',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(
               context,
             ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
-          Text(description),
+          Text(description, maxLines: 3, overflow: TextOverflow.ellipsis),
           const SizedBox(height: 12),
           Text(
             pigLimit == null
                 ? 'Unlimited pig capacity'
                 : 'Up to $pigLimit mother pigs',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         ],

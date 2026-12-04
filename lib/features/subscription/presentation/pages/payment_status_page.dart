@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/errors/error_handler.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../auth/presentation/providers/auth_providers.dart';
 
-class PaymentStatusPage extends StatelessWidget {
+class PaymentStatusPage extends ConsumerWidget {
   const PaymentStatusPage({
     super.key,
     required this.amount,
@@ -42,7 +46,7 @@ class PaymentStatusPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final normalizedMethod = paymentMethod.isEmpty ? 'M-Pesa' : paymentMethod;
     final message =
         resultDescription ??
@@ -134,7 +138,37 @@ class PaymentStatusPage extends StatelessWidget {
                       ],
                       const SizedBox(height: 24),
                       FilledButton.icon(
-                        onPressed: () => context.go('/'),
+                        onPressed: () async {
+                          try {
+                            final session = await ref.read(
+                              refreshSessionUseCaseProvider,
+                            )();
+                            if (!context.mounted) return;
+                            if (session == null ||
+                                session.selectedFarm?.subscriptionPlan ==
+                                    null) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Payment is not confirmed yet. Check again in a moment.',
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            ref.read(authProvider.notifier).setSession(session);
+                            context.go('/');
+                          } on ApiException catch (error) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Could not refresh subscription status: ${error.message}',
+                                ),
+                              ),
+                            );
+                          }
+                        },
                         icon: const Icon(Icons.home_outlined),
                         label: const Text('Back to home'),
                       ),

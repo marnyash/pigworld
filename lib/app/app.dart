@@ -1,19 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../core/services/push_notification_service.dart';
-import '../features/auth/presentation/providers/auth_provider.dart';
-import '../features/auth/presentation/providers/auth_providers.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'routes/app_router.dart';
 import 'routes/app_routes.dart';
 import '../shared/providers/theme_provider.dart';
 import '../shared/providers/connectivity_provider.dart';
-import '../features/onboarding/presentation/providers/onboarding_provider.dart';
+import '../features/settings/presentation/providers/settings_providers.dart';
 import '../features/notifications/data/notifications_api.dart';
 import '../features/notifications/presentation/providers/notifications_provider.dart';
+import '../features/notifications/data/push_notification_service.dart';
+import '../features/auth/presentation/providers/auth_provider.dart';
+import '../features/auth/presentation/providers/auth_providers.dart';
+import '../features/auth/domain/entities/session.dart';
 import 'theme/app_theme.dart';
 
 class MyApp extends StatelessWidget {
@@ -25,56 +26,66 @@ class MyApp extends StatelessWidget {
   }
 }
 
-class _AppRoot extends ConsumerWidget {
+class _AppRoot extends ConsumerStatefulWidget {
   const _AppRoot();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(authProvider, (previous, next) {
-      unawaited(
-        PushNotificationService.instance.setAuthenticated(
-          ref.read(dioProvider),
-          next.valueOrNull != null,
-        ),
-      );
+  ConsumerState<_AppRoot> createState() => _AppRootState();
+}
+
+class _AppRootState extends ConsumerState<_AppRoot> {
+  late final PushNotificationService _pushNotifications;
+  late final ProviderSubscription<AsyncValue<Session?>> _authSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _pushNotifications = PushNotificationService(ref.read(dioProvider));
+    _authSubscription = ref.listenManual<AsyncValue<Session?>>(authProvider, (
+      AsyncValue<Session?>? previous,
+      AsyncValue<Session?> next,
+    ) {
+      if (next.valueOrNull != null) {
+        unawaited(
+          _pushNotifications.registerDevice().catchError((error) {
+            debugPrint('Push notification setup failed: $error');
+          }),
+        );
+      } else if (previous?.valueOrNull != null) {
+        unawaited(
+          _pushNotifications.unregisterDevice().catchError((error) {
+            debugPrint('Push-token removal failed: $error');
+          }),
+        );
+      }
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      PushNotificationService.instance.markAppReady();
-      unawaited(
-        PushNotificationService.instance.setAuthenticated(
-          ref.read(dioProvider),
-          ref.read(authProvider).valueOrNull != null,
-        ),
-      );
-    });
+  }
+
+  @override
+  void dispose() {
+    _authSubscription.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Pig World Smart App',
+      onGenerateTitle: (context) => AppLocalizations.of(context)!.appTitle,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ref.watch(themeModeProvider),
       debugShowCheckedModeBanner: false,
-      locale: Locale(ref.watch(onboardingProvider).languageCode),
-      supportedLocales: const [
-        Locale('en'),
-        Locale('sw'),
-        Locale('fr'),
-        Locale('de'),
-        Locale('es'),
-        Locale('pt'),
-        Locale('ar'),
-        Locale('zh'),
-        Locale('hi'),
-        Locale('ru'),
-        Locale('ja'),
-        Locale('ko'),
-        Locale('tr'),
-        Locale('it'),
-        Locale('nl'),
-      ],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      locale: Locale(ref.watch(appLanguageProvider)),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       routerConfig: AppRouter.router,
-      scaffoldMessengerKey: PushNotificationService.scaffoldMessengerKey,
-      builder: (context, child) => _OfflineBannerOverlay(child: child),
+      builder: (context, child) => Overlay(
+        initialEntries: [
+          OverlayEntry(
+            builder: (context) => _OfflineBannerOverlay(child: child),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -89,6 +100,10 @@ class _OfflineBannerOverlay extends ConsumerWidget {
     final isOffline =
         ref.watch(connectivityProvider).valueOrNull ==
         ConnectivityStatus.offline;
+    final notification = ref
+        .watch(notificationsProvider)
+        .valueOrNull
+        ?.firstWhereOrNull((item) => !item.isRead);
     return Column(
       children: [
         if (isOffline)
@@ -100,7 +115,7 @@ class _OfflineBannerOverlay extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Center(
                   child: Text(
-                    'No internet connection',
+                    AppLocalizations.of(context)!.noInternetConnection,
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onError,
                       fontSize: 12,
@@ -110,7 +125,7 @@ class _OfflineBannerOverlay extends ConsumerWidget {
               ),
             ),
           ),
-        const _NotificationBanner(),
+        _NotificationBanner(notification: notification),
         Expanded(child: child ?? const SizedBox.shrink()),
       ],
     );
@@ -118,7 +133,9 @@ class _OfflineBannerOverlay extends ConsumerWidget {
 }
 
 class _NotificationBanner extends ConsumerStatefulWidget {
-  const _NotificationBanner();
+  const _NotificationBanner({required this.notification});
+
+  final FarmNotification? notification;
 
   @override
   ConsumerState<_NotificationBanner> createState() =>
@@ -126,14 +143,39 @@ class _NotificationBanner extends ConsumerStatefulWidget {
 }
 
 class _NotificationBannerState extends ConsumerState<_NotificationBanner> {
+  static const _autoDismissDuration = Duration(seconds: 6);
+
+  Timer? _autoDismissTimer;
   String? _dismissedNotificationId;
 
   @override
+  void initState() {
+    super.initState();
+    _startAutoDismiss(widget.notification);
+  }
+
+  @override
+  void didUpdateWidget(covariant _NotificationBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notification?.id == widget.notification?.id) return;
+
+    _autoDismissTimer?.cancel();
+    _startAutoDismiss(widget.notification);
+  }
+
+  void _startAutoDismiss(FarmNotification? notification) {
+    if (notification == null || notification.id == _dismissedNotificationId) {
+      return;
+    }
+    _autoDismissTimer = Timer(_autoDismissDuration, () {
+      if (!mounted || widget.notification?.id != notification.id) return;
+      setState(() => _dismissedNotificationId = notification.id);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final notification = ref
-        .watch(notificationsProvider)
-        .valueOrNull
-        ?.firstWhereOrNull((item) => !item.isRead);
+    final notification = widget.notification;
 
     if (notification == null || notification.id == _dismissedNotificationId) {
       return const SizedBox.shrink();
@@ -156,9 +198,17 @@ class _NotificationBannerState extends ConsumerState<_NotificationBanner> {
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
             child: Row(
               children: [
-                const Icon(
-                  Icons.notifications_active_outlined,
-                  color: Colors.white,
+                ClipOval(
+                  child: Image.asset(
+                    'assets/images/logo.jpeg',
+                    width: 32,
+                    height: 32,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) => const Icon(
+                      Icons.notifications_active_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -184,11 +234,11 @@ class _NotificationBannerState extends ConsumerState<_NotificationBanner> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Dismiss notification banner',
+                  tooltip: AppLocalizations.of(
+                    context,
+                  )!.dismissNotificationBanner,
                   icon: const Icon(Icons.close, color: Colors.white),
-                  onPressed: () => setState(
-                    () => _dismissedNotificationId = notification.id,
-                  ),
+                  onPressed: _dismiss,
                 ),
               ],
             ),
@@ -196,6 +246,11 @@ class _NotificationBannerState extends ConsumerState<_NotificationBanner> {
         ),
       ),
     );
+  }
+
+  void _dismiss() {
+    _autoDismissTimer?.cancel();
+    setState(() => _dismissedNotificationId = widget.notification?.id);
   }
 
   Future<void> _openNotification(FarmNotification notification) async {
@@ -206,6 +261,12 @@ class _NotificationBannerState extends ConsumerState<_NotificationBanner> {
     } finally {
       if (mounted) context.push(AppRoutes.notifications);
     }
+  }
+
+  @override
+  void dispose() {
+    _autoDismissTimer?.cancel();
+    super.dispose();
   }
 }
 

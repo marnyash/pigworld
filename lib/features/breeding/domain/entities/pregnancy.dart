@@ -5,6 +5,7 @@ class Pregnancy {
     required this.matingDate,
     required this.expectedFarrowingDate,
     required this.status,
+    this.semenUsed,
     this.sowTag,
     this.boarId,
     this.boarTag,
@@ -29,6 +30,7 @@ class Pregnancy {
   final DateTime expectedFarrowingDate;
   final DateTime? actualFarrowingDate;
   final String status;
+  final String? semenUsed;
   final int? expectedLitterSize;
   final int? bornAlive;
   final int? stillborn;
@@ -37,14 +39,41 @@ class Pregnancy {
   final String? notes;
   final int? daysUntilFarrowing;
 
+  int get daysPregnant {
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final inseminationDay = DateTime(
+      matingDate.year,
+      matingDate.month,
+      matingDate.day,
+    );
+    return startOfToday
+        .difference(inseminationDay)
+        .inDays
+        .clamp(0, 999999)
+        .toInt();
+  }
+
+  int get daysUntilExpectedFarrowing {
+    final today = DateTime.now();
+    final expectedDate = DateTime(
+      expectedFarrowingDate.year,
+      expectedFarrowingDate.month,
+      expectedFarrowingDate.day,
+    );
+    return expectedDate
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+  }
+
   bool get isOverdue =>
       status != 'farrowed' &&
       status != 'aborted' &&
-      (daysUntilFarrowing ?? 0) < 0;
+      daysUntilExpectedFarrowing < 0;
 
   bool get isDueSoon =>
       status != 'farrowed' &&
       status != 'aborted' &&
-      (daysUntilFarrowing ?? 999) >= 0 &&
-      (daysUntilFarrowing ?? 999) <= 14;
+      daysUntilExpectedFarrowing >= 0 &&
+      daysUntilExpectedFarrowing <= 14;
 }

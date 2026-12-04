@@ -1,9 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:proj/app/theme/app_colors.dart';
 import 'package:proj/app/theme/app_dimensions.dart';
-import 'package:proj/features/reports/data/report_export_service.dart';
+import 'package:proj/features/reports/domain/entities/report_metrics.dart';
+import 'package:proj/features/reports/presentation/pages/animal_report_page.dart';
 import 'package:proj/features/reports/presentation/providers/reports_providers.dart';
+import 'package:proj/features/reports/presentation/widgets/herd_reports_browser.dart';
+import 'package:proj/features/settings/presentation/providers/settings_providers.dart';
+import 'package:proj/shared/components/bottom_navigation.dart';
+import 'package:proj/shared/widgets/pig_world_icon.dart';
 
 class ReportsPage extends ConsumerStatefulWidget {
   const ReportsPage({super.key});
@@ -17,92 +24,156 @@ class _ReportsPageState extends ConsumerState<ReportsPage> {
   Widget build(BuildContext context) {
     final metrics = ref.watch(reportMetricsProvider);
     final dateRange = ref.watch(selectedDateRangeProvider);
+    final currency =
+        ref.watch(userPreferencesProvider).valueOrNull?.currency ?? 'KES';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports & Analytics'), elevation: 0),
-      body: ListView(
+      appBar: AppBar(
+        title: const Row(
+          children: [
+            PigWorldIcon('report', size: 24),
+            SizedBox(width: AppDimensions.spacingSmall),
+            Text('Reports & Analytics'),
+          ],
+        ),
+        elevation: 0,
+        leading: IconButton(
+          tooltip: 'Open menu',
+          icon: const Icon(Icons.menu_rounded),
+          onPressed: () => navigationScaffoldKey.currentState?.openDrawer(),
+        ),
+      ),
+      body: Padding(
         padding: const EdgeInsets.all(AppDimensions.pagePadding),
-        children: [
-          _DateRangeFilter(
-            selectedRange: dateRange,
-            onRangeChanged: (range) {
-              ref.read(selectedDateRangeProvider.notifier).state = range;
-              ref.invalidate(reportMetricsProvider);
-            },
-          ),
-          const SizedBox(height: AppDimensions.spacingLarge),
-          DefaultTabController(
-            length: 2,
-            child: Column(
-              children: [
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(AppDimensions.radius),
-                  ),
-                  child: TabBar(
-                    tabs: const [
-                      Tab(text: 'Reports'),
-                      Tab(text: 'Analytics'),
-                    ],
-                    labelColor: AppColors.primaryGreen,
-                    indicatorColor: AppColors.primaryGreen,
-                    unselectedLabelColor: Theme.of(
-                      context,
-                    ).colorScheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: AppDimensions.spacingLarge),
-                SizedBox(
-                  height: 520,
-                  child: TabBarView(
-                    children: [
-                      SingleChildScrollView(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            metrics.when(
-                              data: (data) => _ReportsDashboard(metrics: data),
-                              loading: () => const Center(
-                                child: CircularProgressIndicator(),
-                              ),
-                              error: (error, _) =>
-                                  Center(child: Text('Error: $error')),
-                            ),
-                            const SizedBox(height: AppDimensions.spacingLarge),
-                            Text(
-                              'Report library',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: AppDimensions.spacingMedium),
-                            const _ReportCategories(),
-                          ],
-                        ),
-                      ),
-                      SingleChildScrollView(
-                        padding: EdgeInsets.zero,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Analytics overview',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: AppDimensions.spacingMedium),
-                            _AnalyticsCharts(dateRange: dateRange),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        child: Column(
+          children: [
+            _DateRangeFilter(
+              selectedRange: dateRange,
+              onRangeChanged: (range) {
+                ref.read(selectedDateRangeProvider.notifier).state = range;
+                ref.invalidate(reportMetricsProvider);
+              },
             ),
-          ),
-        ],
+            const SizedBox(height: AppDimensions.spacingLarge),
+            Expanded(
+              child: DefaultTabController(
+                length: 3,
+                child: Column(
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(
+                          AppDimensions.radius,
+                        ),
+                      ),
+                      child: TabBar(
+                        tabs: const [
+                          Tab(
+                            icon: Icon(Icons.payments_outlined),
+                            text: 'Finance',
+                          ),
+                          Tab(icon: Icon(Icons.pets_outlined), text: 'Herd'),
+                          Tab(
+                            icon: Icon(Icons.pie_chart_outline),
+                            text: 'Analytics',
+                          ),
+                        ],
+                        labelColor: AppColors.primaryGreen,
+                        indicatorColor: AppColors.primaryGreen,
+                        unselectedLabelColor: Theme.of(
+                          context,
+                        ).colorScheme.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: AppDimensions.spacingLarge),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          ListView(
+                            padding: EdgeInsets.zero,
+                            children: [
+                              metrics.when(
+                                data: (data) => _ReportsDashboard(
+                                  metrics: data,
+                                  currency: currency,
+                                ),
+                                loading: () => const Center(
+                                  child: CircularProgressIndicator(),
+                                ),
+                                error: (error, _) =>
+                                    Center(child: Text('Error: $error')),
+                              ),
+                              const SizedBox(
+                                height: AppDimensions.spacingLarge,
+                              ),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.folder_open_outlined,
+                                    color: AppColors.primaryGreen,
+                                  ),
+                                  const SizedBox(
+                                    width: AppDimensions.spacingSmall,
+                                  ),
+                                  Text(
+                                    'Report library',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(
+                                height: AppDimensions.spacingMedium,
+                              ),
+                              const _ReportCategories(),
+                            ],
+                          ),
+                          const SingleChildScrollView(
+                            padding: EdgeInsets.zero,
+                            child: HerdReportsBrowser(),
+                          ),
+                          ListView(
+                            padding: EdgeInsets.zero,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.pie_chart_outline,
+                                    color: AppColors.primaryGreen,
+                                  ),
+                                  const SizedBox(
+                                    width: AppDimensions.spacingSmall,
+                                  ),
+                                  Text(
+                                    'Analytics overview',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(
+                                height: AppDimensions.spacingMedium,
+                              ),
+                              _AnalyticsCharts(
+                                metrics: metrics,
+                                currency: currency,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -141,12 +212,6 @@ class _DateRangeFilter extends StatelessWidget {
                   ),
                 );
               }),
-              FilterChip(
-                label: const Text('Custom'),
-                onSelected: (_) {
-                  // TODO: Show date range picker
-                },
-              ),
             ],
           ),
         ),
@@ -156,49 +221,72 @@ class _DateRangeFilter extends StatelessWidget {
 }
 
 class _ReportsDashboard extends StatelessWidget {
-  const _ReportsDashboard({required this.metrics});
+  const _ReportsDashboard({required this.metrics, required this.currency});
 
-  final dynamic metrics;
+  final ReportMetrics metrics;
+  final String currency;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Overview', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: AppDimensions.spacingMedium),
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: AppDimensions.spacingMedium,
-          mainAxisSpacing: AppDimensions.spacingMedium,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
+        Row(
           children: [
-            _MetricCard(
-              icon: Icons.attach_money,
-              label: 'Total Revenue',
-              value: 'KES ${metrics.totalRevenue.toStringAsFixed(0)}',
-              color: AppColors.primaryGreen,
-            ),
-            _MetricCard(
-              icon: Icons.trending_down,
-              label: 'Total Expenses',
-              value: 'KES ${metrics.totalExpenses.toStringAsFixed(0)}',
-              color: AppColors.warning,
-            ),
-            _MetricCard(
-              icon: Icons.warning,
-              label: 'Mortality Rate',
-              value: '${metrics.mortalityRate.toStringAsFixed(1)}%',
-              color: AppColors.danger,
-            ),
-            _MetricCard(
-              icon: Icons.trending_up,
-              label: 'Avg Growth',
-              value: '${metrics.averageGrowth.toStringAsFixed(1)} kg',
-              color: AppColors.primaryGreen,
-            ),
+            const Icon(Icons.payments_outlined, color: AppColors.primaryGreen),
+            const SizedBox(width: AppDimensions.spacingSmall),
+            Text('Overview', style: Theme.of(context).textTheme.titleLarge),
           ],
+        ),
+        const SizedBox(height: AppDimensions.spacingMedium),
+        LayoutBuilder(
+          builder: (context, constraints) => GridView.count(
+            crossAxisCount: constraints.maxWidth < 360 ? 1 : 2,
+            crossAxisSpacing: AppDimensions.spacingMedium,
+            mainAxisSpacing: AppDimensions.spacingMedium,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _MetricCard(
+                icon: Icons.attach_money,
+                label: 'Total revenue',
+                value: '$currency ${metrics.totalRevenue.toStringAsFixed(0)}',
+                color: AppColors.primaryGreen,
+              ),
+              _MetricCard(
+                icon: Icons.warning,
+                label: 'Mortality Rate',
+                value: '${metrics.mortalityRate.toStringAsFixed(1)}%',
+                color: AppColors.danger,
+              ),
+              _MetricCard(
+                icon: Icons.trending_up,
+                label: 'Average Growth',
+                value: '${metrics.averageGrowth.toStringAsFixed(1)} kg',
+                color: AppColors.primaryGreen,
+              ),
+              _MetricCard(
+                icon: Icons.restaurant,
+                label: 'Feed consumed',
+                value: metrics.feedConsumption.toStringAsFixed(1),
+                color: AppColors.aqua,
+              ),
+              _MetricCard(
+                icon: Icons.receipt_long_outlined,
+                label: 'Total expenses',
+                value: '$currency ${metrics.totalExpenses.toStringAsFixed(0)}',
+                color: AppColors.aqua,
+              ),
+              _MetricCard(
+                icon: Icons.account_balance_wallet_outlined,
+                label: 'Net profit',
+                value: '$currency ${metrics.netProfit.toStringAsFixed(0)}',
+                color: metrics.netProfit >= 0
+                    ? AppColors.primaryGreen
+                    : AppColors.danger,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -264,82 +352,375 @@ class _MetricCard extends StatelessWidget {
   );
 }
 
-class _AnalyticsCharts extends StatelessWidget {
-  const _AnalyticsCharts({required this.dateRange});
+enum _ChartDetail { mortality, revenue, vaccination }
 
-  final String dateRange;
+class _AnalyticsCharts extends StatefulWidget {
+  const _AnalyticsCharts({required this.metrics, required this.currency});
+
+  final AsyncValue<ReportMetrics> metrics;
+  final String currency;
+
+  @override
+  State<_AnalyticsCharts> createState() => _AnalyticsChartsState();
+}
+
+class _AnalyticsChartsState extends State<_AnalyticsCharts> {
+  _ChartDetail _selectedDetail = _ChartDetail.mortality;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _ChartPlaceholder(title: 'Revenue vs Expenses', icon: Icons.bar_chart),
-        const SizedBox(height: AppDimensions.spacingMedium),
-        _ChartPlaceholder(title: 'Feed Consumption', icon: Icons.pie_chart),
-        const SizedBox(height: AppDimensions.spacingMedium),
-        _ChartPlaceholder(title: 'Weight Growth', icon: Icons.trending_up),
-        const SizedBox(height: AppDimensions.spacingMedium),
-        _ChartPlaceholder(title: 'Sales Trend', icon: Icons.line_axis),
-        const SizedBox(height: AppDimensions.spacingMedium),
-        _ChartPlaceholder(
-          title: 'Vaccination Completion',
-          icon: Icons.health_and_safety,
-        ),
-      ],
-    );
-  }
-}
-
-class _ChartPlaceholder extends StatelessWidget {
-  const _ChartPlaceholder({required this.title, required this.icon});
-
-  final String title;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Container(
-      height: 250,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppDimensions.radius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingMedium),
-        child: Column(
+    return widget.metrics.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, _) => Text('Could not load analytics: $error'),
+      data: (data) {
+        final chart = _chartFor(data, widget.currency, _selectedDetail);
+        final total = chart.values.fold<double>(0, (sum, value) => sum + value);
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, color: AppColors.primaryGreen),
-                const SizedBox(width: 8),
-                Text(title, style: Theme.of(context).textTheme.titleSmall),
+                const Icon(
+                  Icons.pie_chart_outline,
+                  color: AppColors.primaryGreen,
+                ),
+                const SizedBox(width: AppDimensions.spacingSmall),
+                Expanded(
+                  child: Text(
+                    chart.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: AppDimensions.spacingMedium),
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.insert_chart_outlined,
-                      size: 64,
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final detail in _ChartDetail.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Column(
+                        children: [
+                          FloatingActionButton.small(
+                            heroTag: 'analytics-${detail.name}',
+                            tooltip: _chartLabel(detail),
+                            backgroundColor: _selectedDetail == detail
+                                ? AppColors.primaryGreen
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerHighest,
+                            foregroundColor: _selectedDetail == detail
+                                ? Colors.white
+                                : Theme.of(context).colorScheme.onSurface,
+                            onPressed: () =>
+                                setState(() => _selectedDetail = detail),
+                            child: Icon(_chartIcon(detail)),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _chartLabel(detail),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Chart data loading...',
-                      style: Theme.of(context).textTheme.bodySmall,
+                ],
+              ),
+            ),
+            const SizedBox(height: AppDimensions.spacingMedium),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimensions.spacingMedium),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 140,
+                      height: 140,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CustomPaint(
+                            size: const Size.square(140),
+                            painter: _PieChartPainter(
+                              values: chart.values,
+                              colors: chart.colors,
+                            ),
+                          ),
+                          if (total <= 0)
+                            const Text(
+                              'No data',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingMedium),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (
+                            var index = 0;
+                            index < chart.labels.length;
+                            index++
+                          )
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 12,
+                                    height: 12,
+                                    margin: const EdgeInsets.only(top: 3),
+                                    decoration: BoxDecoration(
+                                      color: chart.colors[index],
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      '${chart.labels[index]}\n${chart.formattedValues[index]}',
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.bodySmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: AppDimensions.spacingLarge),
+            Text(
+              'More metrics',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppDimensions.spacingMedium),
+            LayoutBuilder(
+              builder: (context, constraints) => GridView.count(
+                crossAxisCount: constraints.maxWidth < 360 ? 1 : 2,
+                crossAxisSpacing: AppDimensions.spacingMedium,
+                mainAxisSpacing: AppDimensions.spacingMedium,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _AnalyticsMetricCard(
+                    title: 'Total revenue',
+                    value:
+                        '${widget.currency} ${data.totalRevenue.toStringAsFixed(2)}',
+                    icon: Icons.payments_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Total expenses',
+                    value:
+                        '${widget.currency} ${data.totalExpenses.toStringAsFixed(2)}',
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Net profit',
+                    value:
+                        '${widget.currency} ${data.netProfit.toStringAsFixed(2)}',
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Feed consumed',
+                    value: data.feedConsumption.toStringAsFixed(1),
+                    icon: Icons.restaurant_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Average weight gain',
+                    value: '${data.averageGrowth.toStringAsFixed(1)} kg',
+                    icon: Icons.trending_up,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Animals marked sold',
+                    value: '${data.salesCount}',
+                    icon: Icons.sell_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Current mortality rate',
+                    value: '${data.mortalityRate.toStringAsFixed(1)}%',
+                    icon: Icons.warning_amber_outlined,
+                  ),
+                  _AnalyticsMetricCard(
+                    title: 'Vaccination completion',
+                    value: '${data.vaccinationCompletion.toStringAsFixed(1)}%',
+                    icon: Icons.vaccines_outlined,
+                  ),
+                ],
+              ),
+            ),
           ],
-        ),
+        );
+      },
+    );
+  }
+
+  _ChartData _chartFor(
+    ReportMetrics metrics,
+    String currency,
+    _ChartDetail detail,
+  ) {
+    switch (detail) {
+      case _ChartDetail.mortality:
+        final mortality = metrics.mortalityRate.clamp(0, 100).toDouble();
+        return _ChartData(
+          title: 'Herd mortality',
+          labels: const ['Mortality', 'Survival'],
+          values: [mortality, 100 - mortality],
+          formattedValues: [
+            '${mortality.toStringAsFixed(1)}%',
+            '${(100 - mortality).toStringAsFixed(1)}%',
+          ],
+          colors: const [AppColors.danger, AppColors.primaryGreen],
+        );
+      case _ChartDetail.revenue:
+        final revenue = math.max(0.0, metrics.totalRevenue);
+        final expenses = math.max(0.0, metrics.totalExpenses);
+        if (metrics.netProfit >= 0) {
+          return _ChartData(
+            title: 'Revenue allocation',
+            labels: const ['Expenses', 'Net profit'],
+            values: [expenses, math.max(0.0, metrics.netProfit)],
+            formattedValues: [
+              '$currency ${expenses.toStringAsFixed(2)}',
+              '$currency ${metrics.netProfit.toStringAsFixed(2)}',
+            ],
+            colors: const [AppColors.aqua, AppColors.primaryGreen],
+          );
+        }
+        final loss = metrics.netProfit.abs();
+        return _ChartData(
+          title: 'Revenue and net loss',
+          labels: const ['Revenue', 'Net loss'],
+          values: [revenue, loss],
+          formattedValues: [
+            '$currency ${revenue.toStringAsFixed(2)}',
+            '$currency ${loss.toStringAsFixed(2)}',
+          ],
+          colors: const [AppColors.primaryGreen, AppColors.danger],
+        );
+      case _ChartDetail.vaccination:
+        final complete = metrics.vaccinationCompletion.clamp(0, 100).toDouble();
+        return _ChartData(
+          title: 'Vaccination completion',
+          labels: const ['Complete', 'Remaining'],
+          values: [complete, 100 - complete],
+          formattedValues: [
+            '${complete.toStringAsFixed(1)}%',
+            '${(100 - complete).toStringAsFixed(1)}%',
+          ],
+          colors: const [AppColors.primaryGreen, AppColors.aqua],
+        );
+    }
+  }
+}
+
+class _ChartData {
+  const _ChartData({
+    required this.title,
+    required this.labels,
+    required this.values,
+    required this.formattedValues,
+    required this.colors,
+  });
+
+  final String title;
+  final List<String> labels;
+  final List<double> values;
+  final List<String> formattedValues;
+  final List<Color> colors;
+}
+
+String _chartLabel(_ChartDetail detail) => switch (detail) {
+  _ChartDetail.mortality => 'Herd mortality',
+  _ChartDetail.revenue => 'Revenue',
+  _ChartDetail.vaccination => 'Vaccinations',
+};
+
+IconData _chartIcon(_ChartDetail detail) => switch (detail) {
+  _ChartDetail.mortality => Icons.warning_amber_outlined,
+  _ChartDetail.revenue => Icons.payments_outlined,
+  _ChartDetail.vaccination => Icons.vaccines_outlined,
+};
+
+class _PieChartPainter extends CustomPainter {
+  const _PieChartPainter({required this.values, required this.colors});
+
+  final List<double> values;
+  final List<Color> colors;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold<double>(0, (sum, value) => sum + value);
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width, size.height) / 2;
+    final bounds = Rect.fromCircle(center: center, radius: radius);
+    if (total <= 0) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..color = Colors.black12
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 18,
+      );
+      return;
+    }
+
+    var start = -math.pi / 2;
+    for (var index = 0; index < values.length; index++) {
+      final value = values[index];
+      if (value <= 0) continue;
+      final sweep = 2 * math.pi * value / total;
+      canvas.drawArc(
+        bounds,
+        start,
+        sweep,
+        true,
+        Paint()..color = colors[index],
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PieChartPainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.colors != colors;
+}
+
+class _AnalyticsMetricCard extends StatelessWidget {
+  const _AnalyticsMetricCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  final String title;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(AppDimensions.spacingMedium),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Icon(icon, color: AppColors.primaryGreen),
+          Text(value, style: Theme.of(context).textTheme.titleMedium),
+          Text(title, style: Theme.of(context).textTheme.bodySmall),
+        ],
       ),
     ),
   );
@@ -351,18 +732,12 @@ class _ReportCategories extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reports = [
-      ('Financial Report', Icons.attach_money, AppColors.primaryGreen),
-      ('Herd Report', Icons.pets, AppColors.info),
-      ('Health Report', Icons.health_and_safety, AppColors.danger),
-      ('Feed Report', Icons.fastfood, AppColors.warmGold),
-      ('Pregnancy Report', Icons.pregnant_woman, AppColors.pigPink),
-      ('Breeding Report', Icons.favorite, AppColors.pigPink),
-      ('Scheduled for Breeding', Icons.schedule, AppColors.warmGold),
-      ('Inventory Report', Icons.inventory_2, AppColors.violet),
+      ('Individual Pig Report', Icons.pets, AppColors.primaryGreen),
     ];
 
     return GridView.count(
-      crossAxisCount: 2,
+      crossAxisCount: reports.length == 1 ? 1 : 2,
+      childAspectRatio: reports.length == 1 ? 2.8 : 1,
       crossAxisSpacing: AppDimensions.spacingMedium,
       mainAxisSpacing: AppDimensions.spacingMedium,
       shrinkWrap: true,
@@ -402,661 +777,10 @@ class _ReportCategories extends ConsumerWidget {
     IconData icon,
     Color color,
   ) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) =>
-          _ReportDetailSheet(reportType: reportType, icon: icon, color: color),
-    );
-  }
-}
-
-class _ReportDetailSheet extends StatefulWidget {
-  const _ReportDetailSheet({
-    required this.reportType,
-    required this.icon,
-    required this.color,
-  });
-
-  final String reportType;
-  final IconData icon;
-  final Color color;
-
-  @override
-  State<_ReportDetailSheet> createState() => _ReportDetailSheetState();
-}
-
-class _ReportDetailSheetState extends State<_ReportDetailSheet> {
-  String _selectedPig = 'All combined';
-
-  List<String> get _pigOptions => const [
-    'All combined',
-    'Pig #P-204',
-    'Pig #P-118',
-    'Pig #P-311',
-  ];
-
-  Map<String, String> _summaryData() {
-    final generatedAt = DateTime.now().toLocal().toString().split('.').first;
-    final targetLabel = _selectedPig == 'All combined'
-        ? 'All combined herd'
-        : _selectedPig;
-
-    switch (widget.reportType) {
-      case 'Financial Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Total revenue': 'KES 185,000',
-          'Total expenses': 'KES 98,000',
-          'Net margin': 'KES 87,000',
-          'Status': 'Healthy margin',
-        };
-      case 'Herd Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Active pigs': _selectedPig == 'All combined' ? '248' : '14',
-          'Births this cycle': _selectedPig == 'All combined' ? '34' : '3',
-          'Mortality rate': '2.4%',
-          'Status': 'Stable herd growth',
-        };
-      case 'Health Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Vaccination completion': '96.5%',
-          'Animals treated': _selectedPig == 'All combined' ? '19' : '2',
-          'Follow-ups due': '6',
-          'Status': 'Strong health compliance',
-        };
-      case 'Feed Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Feed used': _selectedPig == 'All combined' ? '1,240 kg' : '48 kg',
-          'Feed cost': 'KES 32,600',
-          'Utilization': '88%',
-          'Status': 'Efficient feed planning',
-        };
-      case 'Pregnancy Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Pregnant sows': _selectedPig == 'All combined' ? '18' : '1',
-          'Expected due': _selectedPig == 'All combined'
-              ? '6 this month'
-              : '14 days',
-          'Breeding status': 'Confirmed',
-          'Status': 'On track',
-        };
-      case 'Breeding Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Sows bred': _selectedPig == 'All combined' ? '21' : '1',
-          'Scheduled breeding': _selectedPig == 'All combined' ? '9' : '1',
-          'Farrowing success': '91%',
-          'Status': 'Good breeding cycle',
-        };
-      case 'Scheduled for Breeding':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Animals scheduled': _selectedPig == 'All combined' ? '12' : '1',
-          'Next due date': '2026-09-18',
-          'Breeding window': '7 days',
-          'Status': 'Ready for insemination',
-        };
-      case 'Inventory Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Stock value': 'KES 146,000',
-          'Low stock items': '4',
-          'Orders due': '3',
-          'Status': 'Inventory is under control',
-        };
-      default:
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Status': 'Ready',
-        };
-    }
-  }
-
-  Future<void> _downloadReport(BuildContext context, String format) async {
-    final exportService = ReportExportService();
-    final payload = {
-      'report': widget.reportType,
-      'pigSelection': _selectedPig,
-      'generatedAt': DateTime.now().toIso8601String(),
-      'totalRevenue': 185000.0,
-      'totalExpenses': 98000.0,
-      'mortalityRate': 2.4,
-      'averageGrowth': 12.8,
-      'salesCount': 148,
-      'vaccinationCompletion': 96.5,
-    };
-
-    try {
-      final filePath = await exportService.exportReport(
-        reportName: widget.reportType,
-        format: format.toLowerCase(),
-        data: payload,
-      );
-
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Exported ${widget.reportType} as ${format.toUpperCase()}\n$filePath',
-          ),
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Export failed: $error'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final summary = _summaryData();
-
-    return SafeArea(
-      child: Container(
-        padding: const EdgeInsets.all(AppDimensions.spacingLarge),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: widget.color.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(widget.icon, color: widget.color, size: 28),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    widget.reportType,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            Text('Scope', style: Theme.of(context).textTheme.labelLarge),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _pigOptions.map((pig) {
-                final isSelected = pig == _selectedPig;
-                return ChoiceChip(
-                  label: Text(pig),
-                  selected: isSelected,
-                  onSelected: (_) => setState(() => _selectedPig = pig),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingMedium),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppDimensions.radius),
-              ),
-              child: Column(
-                children: summary.entries
-                    .map(
-                      (entry) => Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppDimensions.spacingSmall,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.key,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                entry.value,
-                                textAlign: TextAlign.right,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.pop(context);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => ReportDetailViewPage(
-                        reportType: widget.reportType,
-                        icon: widget.icon,
-                        color: widget.color,
-                        initialPig: _selectedPig,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('View on screen'),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingMedium),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _downloadReport(context, 'PDF');
-                    },
-                    icon: const Icon(Icons.picture_as_pdf),
-                    label: const Text('PDF'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _downloadReport(context, 'Excel');
-                    },
-                    icon: const Icon(Icons.table_chart),
-                    label: const Text('Excel'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingMedium),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-                label: const Text('Close'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class ReportDetailViewPage extends StatefulWidget {
-  const ReportDetailViewPage({
-    super.key,
-    required this.reportType,
-    required this.icon,
-    required this.color,
-    this.initialPig = 'All combined',
-  });
-
-  final String reportType;
-  final IconData icon;
-  final Color color;
-  final String initialPig;
-
-  @override
-  State<ReportDetailViewPage> createState() => _ReportDetailViewPageState();
-}
-
-class _ReportDetailViewPageState extends State<ReportDetailViewPage> {
-  late String _selectedPig;
-  final TextEditingController _animalController = TextEditingController();
-
-  List<String> get _pigOptions => const [
-    'All combined',
-    'Pig #P-204',
-    'Pig #P-118',
-    'Pig #P-311',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedPig = widget.initialPig;
-    _animalController.text = _selectedPig;
-  }
-
-  @override
-  void dispose() {
-    _animalController.dispose();
-    super.dispose();
-  }
-
-  Map<String, String> _summaryData() {
-    final generatedAt = DateTime.now().toLocal().toString().split('.').first;
-    final targetLabel = _selectedPig == 'All combined'
-        ? 'All combined herd'
-        : _selectedPig;
-
-    switch (widget.reportType) {
-      case 'Financial Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Total revenue': 'KES 185,000',
-          'Total expenses': 'KES 98,000',
-          'Net margin': 'KES 87,000',
-          'Status': 'Healthy margin',
-        };
-      case 'Herd Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Active pigs': _selectedPig == 'All combined' ? '248' : '14',
-          'Births this cycle': _selectedPig == 'All combined' ? '34' : '3',
-          'Mortality rate': '2.4%',
-          'Status': 'Stable herd growth',
-        };
-      case 'Health Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Vaccination completion': '96.5%',
-          'Animals treated': _selectedPig == 'All combined' ? '19' : '2',
-          'Follow-ups due': '6',
-          'Status': 'Strong health compliance',
-        };
-      case 'Feed Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Feed used': _selectedPig == 'All combined' ? '1,240 kg' : '48 kg',
-          'Feed cost': 'KES 32,600',
-          'Utilization': '88%',
-          'Status': 'Efficient feed planning',
-        };
-      case 'Pregnancy Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Pregnant sows': _selectedPig == 'All combined' ? '18' : '1',
-          'Expected due': _selectedPig == 'All combined'
-              ? '6 this month'
-              : '14 days',
-          'Breeding status': 'Confirmed',
-          'Status': 'On track',
-        };
-      case 'Breeding Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Sows bred': _selectedPig == 'All combined' ? '21' : '1',
-          'Scheduled breeding': _selectedPig == 'All combined' ? '9' : '1',
-          'Farrowing success': '91%',
-          'Status': 'Good breeding cycle',
-        };
-      case 'Scheduled for Breeding':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Animals scheduled': _selectedPig == 'All combined' ? '12' : '1',
-          'Next due date': '2026-09-18',
-          'Breeding window': '7 days',
-          'Status': 'Ready for insemination',
-        };
-      case 'Inventory Report':
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Stock value': 'KES 146,000',
-          'Low stock items': '4',
-          'Orders due': '3',
-          'Status': 'Inventory is under control',
-        };
-      default:
-        return {
-          'Target': targetLabel,
-          'Generated': generatedAt,
-          'Status': 'Ready',
-        };
-    }
-  }
-
-  void _applyAnimalSelection(String value) {
-    setState(() {
-      _selectedPig = value;
-      _animalController.text = value;
-    });
-  }
-
-  Future<void> _downloadReport(BuildContext context, String format) async {
-    final exportService = ReportExportService();
-    final payload = {
-      'report': widget.reportType,
-      'pigSelection': _selectedPig,
-      'generatedAt': DateTime.now().toIso8601String(),
-      'totalRevenue': 185000.0,
-      'totalExpenses': 98000.0,
-      'mortalityRate': 2.4,
-      'averageGrowth': 12.8,
-      'salesCount': 148,
-      'vaccinationCompletion': 96.5,
-    };
-
-    try {
-      final filePath = await exportService.exportReport(
-        reportName: widget.reportType,
-        format: format.toLowerCase(),
-        data: payload,
-      );
-
-      if (!context.mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Exported ${widget.reportType} as ${format.toUpperCase()}\n$filePath',
-          ),
-          duration: const Duration(seconds: 4),
-        ),
-      );
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Export failed: $error'),
-          backgroundColor: Theme.of(context).colorScheme.error,
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final summary = _summaryData();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.reportType),
-        actions: [
-          IconButton(
-            onPressed: () => _downloadReport(context, 'PDF'),
-            icon: const Icon(Icons.picture_as_pdf_outlined),
-            tooltip: 'Download PDF',
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppDimensions.spacingLarge),
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: widget.color.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(widget.icon, color: widget.color, size: 30),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Animal report view',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            Text(
-              'Search animal or herd',
-              style: Theme.of(context).textTheme.labelLarge,
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _animalController,
-              decoration: InputDecoration(
-                hintText: 'Search by animal ID',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: Padding(
-                  padding: EdgeInsets.only(right: 8),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: _pigOptions.contains(_selectedPig)
-                          ? _selectedPig
-                          : null,
-                      hint: const Icon(Icons.arrow_drop_down),
-                      icon: const SizedBox.shrink(),
-                      borderRadius: BorderRadius.circular(AppDimensions.radius),
-                      items: _pigOptions
-                          .map(
-                            (pig) =>
-                                DropdownMenuItem(value: pig, child: Text(pig)),
-                          )
-                          .toList(),
-                      onChanged: (value) {
-                        if (value != null) {
-                          _applyAnimalSelection(value);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              onChanged: (value) {
-                final trimmed = value.trim();
-                if (trimmed.isEmpty) {
-                  setState(() => _selectedPig = 'All combined');
-                  return;
-                }
-
-                final matched = _pigOptions.firstWhere(
-                  (pig) => pig.toLowerCase() == trimmed.toLowerCase(),
-                  orElse: () => trimmed,
-                );
-
-                setState(() => _selectedPig = matched);
-              },
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            Container(
-              padding: const EdgeInsets.all(AppDimensions.spacingMedium),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppDimensions.radius),
-              ),
-              child: Column(
-                children: summary.entries
-                    .map(
-                      (entry) => Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppDimensions.spacingSmall,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                entry.key,
-                                style: Theme.of(context).textTheme.bodyMedium,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                entry.value,
-                                textAlign: TextAlign.right,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingLarge),
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () => _downloadReport(context, 'PDF'),
-                    icon: const Icon(Icons.picture_as_pdf),
-                    label: const Text('Download PDF'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _downloadReport(context, 'Excel'),
-                    icon: const Icon(Icons.table_chart),
-                    label: const Text('Excel'),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingMedium),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-                label: const Text('Back'),
-              ),
-            ),
-          ],
-        ),
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => AnimalReportPage(reportType: reportType),
       ),
     );
   }

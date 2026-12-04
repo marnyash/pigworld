@@ -93,9 +93,13 @@ class _FarrowingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dueText = pregnancy.daysUntilFarrowing == null
-        ? 'Date pending'
-        : '${pregnancy.daysUntilFarrowing} days until farrowing';
+    final dueText = pregnancy.status == 'farrowed'
+        ? 'Farrowed'
+        : pregnancy.status == 'aborted'
+        ? 'Aborted'
+        : pregnancy.isOverdue
+        ? '${-pregnancy.daysUntilExpectedFarrowing} days overdue'
+        : '${pregnancy.daysUntilExpectedFarrowing} days until farrowing';
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
